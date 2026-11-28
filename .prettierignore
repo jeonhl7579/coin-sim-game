@@ -1,0 +1,14 @@
+# 빌드·생성물
+dist
+coverage
+package-lock.json
+data
+# 데이터 저장소가 만드는 고정 통계 (손으로 고치지 않음)
+tests/fixtures/*.json
+
+# 한국어 표가 다시 정렬되지 않게
+CLAUDE.md
+README.md
+
+# 도구 설정
+.claude

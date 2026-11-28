@@ -1,0 +1,14 @@
+# 의존성·빌드
+node_modules/
+dist/
+coverage/
+*.log
+
+# 비밀 정보: 게임은 비밀키를 쓰지 않는다. 실수로 만든 파일이 올라가지 않게 막아 둔다
+.env
+.env.*
+
+# 도구
+.vercel/
+.claude/settings.local.json
+.DS_Store
