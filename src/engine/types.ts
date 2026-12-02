@@ -1,5 +1,7 @@
-// engine 타입 (D-31). GameWorld는 3.6에서 채운다.
+// engine 타입 (D-31).
 
+import type { PriceTickMode } from '@/config/candles';
+import type { EventType } from '@/config/events';
 import type { Archetype, ByState, RegimeState } from './statsSchema';
 
 /** 내부 성격. 폭락형(crash)은 화면에 원래 자리의 성격으로 보인다 */
@@ -76,4 +78,80 @@ export interface Candle {
 export interface Jump {
   substep: number;
   ret: number;
+}
+
+/** 전파 대상 코인 하나의 결과 (F-11). 영향이 없어도 "전파 우려" 표시와 후속 기사를 위해 기록한다 */
+export interface PropagationTarget {
+  coinId: number;
+  /** 영향 없음 / 같은 방향 / 반대 방향 */
+  result: 'none' | 'same' | 'opposite';
+  /** 받는 충격 (영향 없음이면 0) */
+  shock: number;
+  /** 도착하는 캔들 칸 번호 t (= 이벤트 칸 + 시차) */
+  candle: number;
+  /** 도착하는 세부 단계 (1부터). 즉시 전파는 이벤트 세부 단계 + 1 */
+  substep: number;
+  /** 600번째 캔들 뒤에 도착해 버림 (반영하지 않음, D-85) */
+  dropped: boolean;
+}
+
+/** 이벤트 하나 (F-11, F-12). 위치는 수익률 경로의 칸 번호 t다 */
+export interface GameEvent {
+  /** 0부터, 시간 순서 */
+  id: number;
+  /** 이벤트가 일어나는 캔들 칸 번호 t (본게임 안) */
+  candle: number;
+  /** 처음 충격의 절반이 반영되는 세부 단계 (1부터). 일시정지 시점이고, 나머지 절반은 다음 세부 단계 */
+  substep: number;
+  scope: 'coin' | 'market';
+  type: EventType;
+  direction: 'up' | 'down';
+  /** 충격이 처음 발생한 코인 (시장 이벤트면 null) */
+  sourceCoinId: number | null;
+  /** 원래 충격 (부호 포함). 시장 이벤트면 시장 지수의 충격 */
+  shock: number;
+  /** 시장 이벤트의 코인별 충격 = (1 + 시장 충격)^β − 1 (id 순서). 개별 코인 이벤트면 null */
+  marketShocks: number[] | null;
+  /** 전파 (개별 코인 이벤트가 전파될 때만, 아니면 null) */
+  propagation: {
+    /** 시차 (캔들, 0~3). 이벤트마다 하나 */
+    delay: number;
+    /** 전파 세기. 이벤트마다 하나 */
+    strength: number;
+    targets: PropagationTarget[];
+  } | null;
+}
+
+/** 이벤트 생성 결과 */
+export interface EventPlan {
+  events: GameEvent[];
+  /** 코인별(id 순서) 캔들 칸 번호 → 그 캔들의 점프. buildCandles에 그대로 넘긴다 */
+  jumps: Map<number, Jump[]>[];
+}
+
+/** 세계에 들어간 이벤트. 일시정지 시점(이벤트 캔들의 세부 단계 substep) 가격을 함께 둔다 */
+export interface WorldEvent extends GameEvent {
+  /**
+   * 코인별(id 순서) 일시정지 가격 = 선택지 주문의 체결 가격 (FEATURES 2장).
+   * 처음 발생한 코인은 충격 절반 반영, 즉시 전파 대상은 반영 전, 늦은 전파 대상은 그때의 현재가,
+   * 시장 이벤트는 모든 코인 절반 반영. 모두 그 세부 단계의 가격이다
+   */
+  pausePrices: number[];
+}
+
+/** 한 판의 세계 (F-05~F-12). 같은 시드·통계·호가 모드면 같은 세계가 나온다 (같은 실행 환경 기준) */
+export interface GameWorld {
+  /** 요청한 시드. 기록에는 이 값을 저장한다 */
+  seed: number;
+  /** 비정상 시세로 다시 만든 횟수 (0이면 요청한 시드 그대로) */
+  attempt: number;
+  /** 사용한 통계의 schemaVersion */
+  schemaVersion: number;
+  priceTick: PriceTickMode;
+  coins: CoinSpec[];
+  /** 코인별(id 순서) 캔들. 과거 구간 CANDLES.history개 + 본게임 CANDLES.game개 */
+  candles: Candle[][];
+  events: WorldEvent[];
+  /** 폭락형이 없는 판은 null */
+  crash: CrashPlan | null;
 }
