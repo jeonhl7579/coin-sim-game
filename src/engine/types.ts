@@ -1,5 +1,6 @@
 // engine 타입 (D-31). GameWorld는 3.6에서 채운다.
 
+import type { EventType } from '@/config/events';
 import type { Archetype, ByState, RegimeState } from './statsSchema';
 
 /** 내부 성격. 폭락형(crash)은 화면에 원래 자리의 성격으로 보인다 */
@@ -76,4 +77,53 @@ export interface Candle {
 export interface Jump {
   substep: number;
   ret: number;
+}
+
+/** 전파 대상 코인 하나의 결과 (F-11). 영향이 없어도 "전파 우려" 표시와 후속 기사를 위해 기록한다 */
+export interface PropagationTarget {
+  coinId: number;
+  /** 영향 없음 / 같은 방향 / 반대 방향 */
+  result: 'none' | 'same' | 'opposite';
+  /** 받는 충격 (영향 없음이면 0) */
+  shock: number;
+  /** 도착하는 캔들 칸 번호 t (= 이벤트 칸 + 시차) */
+  candle: number;
+  /** 도착하는 세부 단계 (1부터). 즉시 전파는 이벤트 세부 단계 + 1 */
+  substep: number;
+  /** 600번째 캔들 뒤에 도착해 버림 (반영하지 않음, D-85) */
+  dropped: boolean;
+}
+
+/** 이벤트 하나 (F-11, F-12). 위치는 수익률 경로의 칸 번호 t다 */
+export interface GameEvent {
+  /** 0부터, 시간 순서 */
+  id: number;
+  /** 이벤트가 일어나는 캔들 칸 번호 t (본게임 안) */
+  candle: number;
+  /** 처음 충격의 절반이 반영되는 세부 단계 (1부터). 일시정지 시점이고, 나머지 절반은 다음 세부 단계 */
+  substep: number;
+  scope: 'coin' | 'market';
+  type: EventType;
+  direction: 'up' | 'down';
+  /** 충격이 처음 발생한 코인 (시장 이벤트면 null) */
+  sourceCoinId: number | null;
+  /** 원래 충격 (부호 포함). 시장 이벤트면 시장 지수의 충격 */
+  shock: number;
+  /** 시장 이벤트의 코인별 충격 = (1 + 시장 충격)^β − 1 (id 순서). 개별 코인 이벤트면 null */
+  marketShocks: number[] | null;
+  /** 전파 (개별 코인 이벤트가 전파될 때만, 아니면 null) */
+  propagation: {
+    /** 시차 (캔들, 0~3). 이벤트마다 하나 */
+    delay: number;
+    /** 전파 세기. 이벤트마다 하나 */
+    strength: number;
+    targets: PropagationTarget[];
+  } | null;
+}
+
+/** 이벤트 생성 결과 */
+export interface EventPlan {
+  events: GameEvent[];
+  /** 코인별(id 순서) 캔들 칸 번호 → 그 캔들의 점프. buildCandles에 그대로 넘긴다 */
+  jumps: Map<number, Jump[]>[];
 }
