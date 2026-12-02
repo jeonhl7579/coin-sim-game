@@ -24,18 +24,63 @@ function close(a: number, b: number, tol = 1e-9): boolean {
   return Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
+/**
+ * 기준값 스냅샷. 같은 시드라도 CPU가 다르면 Math.exp·log·cos 등의 마지막 자릿수가 달라
+ * 세계를 비트 단위로 고정할 수 없다 (arm64와 x64에서 확인). 그래서 두 가지로 나눈다.
+ * - 정확한 값: 난수의 정수 판정과 사칙연산만으로 정해지는 값 (이름, 성격, β, 폭락 계획, 이벤트, 전파 결과)
+ * - 실수 합: exp·log·cos를 거친 가격·거래량·충격의 합을 유효숫자 8자리로 (기기 차이는 약 1e-14)
+ * 엔진을 일부러 바꿔 값이 달라지면 `npx vitest -u`로 갱신하고 PR에 이유를 적는다 (CLAUDE.md).
+ */
+function snapshotOf(w: GameWorld) {
+  const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+  const round = (x: number) => Number(x.toPrecision(8));
+  return {
+    attempt: w.attempt,
+    coins: w.coins.map((c, i) => ({
+      exact: [c.name, c.ticker, c.archetype, c.displayArchetype, c.beta],
+      sums: [
+        c.startPrice,
+        sum(w.candles[i]!.flatMap((k) => k.substeps)),
+        sum(w.candles[i]!.map((k) => k.volume)),
+      ].map(round),
+    })),
+    crash: w.crash,
+    events: w.events.map((e) => ({
+      exact: {
+        at: [e.candle, e.substep],
+        kind: [e.scope, e.type, e.direction, e.sourceCoinId],
+        shock: e.shock,
+        propagation: e.propagation && {
+          delay: e.propagation.delay,
+          strength: e.propagation.strength,
+          targets: e.propagation.targets.map((t) => [
+            t.coinId,
+            t.result,
+            t.candle,
+            t.substep,
+            t.dropped,
+          ]),
+        },
+      },
+      sums: [
+        sum(e.pausePrices),
+        sum(e.marketShocks ?? []) + sum(e.propagation?.targets.map((t) => t.shock) ?? []),
+      ].map(round),
+    })),
+  };
+}
+
 describe('generateWorld: 같은 시드면 같은 세계', () => {
-  // 고정 통계(fixture)로 만든 세계의 해시. 바뀌면 PR에 이유를 적는다 (CLAUDE.md)
   it.each([
-    [1, 'none', 3246236387],
-    [42, 'none', 2924342922],
-    [2026, 'none', 329264603],
-    [1, 'tick', 63752955],
-  ] as const)('시드 %i, 호가 모드 %s → 해시 %i', (seed, mode, hash) => {
-    expect(hashWorld(generateWorld(stats, seed, mode))).toBe(hash);
+    [1, 'none'],
+    [42, 'none'],
+    [2026, 'none'],
+    [1, 'tick'],
+  ] as const)('시드 %i, 호가 모드 %s의 기준값 (기기와 관계없이 같음)', (seed, mode) => {
+    expect(snapshotOf(generateWorld(stats, seed, mode))).toMatchSnapshot();
   });
 
-  it('두 번 만들어도 같다', () => {
+  it('같은 기기에서는 두 번 만들어도 비트 단위로 같다', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), (s) => {
         expect(hashWorld(generateWorld(stats, s))).toBe(hashWorld(generateWorld(stats, s)));
