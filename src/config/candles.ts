@@ -19,7 +19,7 @@ export const VOLUME = {
 } as const satisfies { baseValue: Record<ArchetypeKey, number>; noiseSigma: number };
 
 /**
- * 캔들 꼬리의 맨 위 구간 [임시값] (PT 항목은 3.7에서 신설)
+ * 캔들 꼬리의 맨 위 구간 [임시값] PT-19
  * 통계 wick의 p95 위는 최대값까지 차이가 커서(p95 약 1.8, 최대 27~178) 선형 보간하면 터무니없는 꼬리가 잦다.
  * p95 위에서는 p95에서 최대값까지 차이의 tailShare만큼까지만 잇는다. 가끔 긴 꼬리가 나오는 의외성은 남긴다.
  */
@@ -31,7 +31,7 @@ export const WICK_TAIL = {
 export type PriceTickMode = 'none' | 'tick';
 
 /**
- * 호가 단위 [임시값] PT-18 (3.7에서 신설)
+ * 호가 단위 [임시값] PT-18
  * - defaultMode: 기본 모드. 플레이테스트에서는 주소의 ?tick=1로 바꾼다 (5단계)
  * - bands: 가격이 min 이상인 첫 칸의 tick을 쓴다 (큰 가격부터). 1원 미만 코인도 0이 되지 않게 0.0001원까지 둔다
  */

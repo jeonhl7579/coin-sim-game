@@ -30,7 +30,7 @@ export const EVENT_SCHEDULE = {
 } as const;
 
 /**
- * 충격 [임시값] (PT 항목은 3.7에서 신설)
+ * 충격 [임시값] PT-20
  * - scale: 통계 급등락 크기 분위수에 곱하는 배율
  * - substep: 처음 충격의 절반이 반영되는 세부 단계 범위 (나머지 절반은 다음 세부 단계).
  *   마지막 세부 단계 앞에서 끝나야 하므로 max는 SUBSTEPS − 1 이하
@@ -42,11 +42,11 @@ export const EVENT_SHOCK = {
 
 /**
  * 전파 [임시값]
- * - typeWeight: 이벤트 종류별 전파 확률 배율. 데이터에 없다 (FEATURES 2장: 해킹·거래 정지는 높음, 파트너십·상장은 낮음).
+ * - typeWeight: 이벤트 종류별 전파 확률 배율 [임시값] PT-21. 데이터에 없다 (FEATURES 2장: 해킹·거래 정지는 높음, 파트너십·상장은 낮음).
  *   하락:상승 = 5:3으로 두고, 개별 코인 이벤트의 상승 비율(통계 약 0.84)로 평균 배율이 약 1이 되게 맞췄다
  *   (0.84 × 0.9 + 0.16 × 1.5 ≈ 0.99). 성격별 전파 비율이 통계와 같게 유지된다
  * - noEffect: 전파 대상이 영향을 받지 않을 확률 [테스트 후 결정] PT-13 (D-75)
- * - strengthMaxQuantile: 전파 세기는 통계 strength에서 이 분위수까지만 뽑는다 (최대값이 p95의 약 17배)
+ * - strengthMaxQuantile: 전파 세기는 통계 strength에서 이 분위수까지만 뽑는다 (최대값이 p95의 약 17배) [임시값] PT-21
  */
 export const PROPAGATION = {
   typeWeight: {
