@@ -20,6 +20,9 @@ export default defineConfig({
         test: {
           name: 'core',
           environment: 'node',
+          // 엔진 테스트는 세계를 여러 번 만들어 무겁다. CI 러너는 로컬보다 2~3배 느려 기본 5초를 넘을 때가 있다.
+          // 생성 시간 기준(1초, CI 2초)은 world.test.ts에서 따로 검사한다
+          testTimeout: 20_000,
           include: [`${CORE}/**/*.test.ts`],
           benchmark: { include: [`${CORE}/**/*.bench.ts`] },
         },

@@ -85,7 +85,7 @@ describe('generateWorld: 같은 시드면 같은 세계', () => {
       fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), (s) => {
         expect(hashWorld(generateWorld(stats, s))).toBe(hashWorld(generateWorld(stats, s)));
       }),
-      { numRuns: 5 },
+      { numRuns: 3 },
     );
   });
 

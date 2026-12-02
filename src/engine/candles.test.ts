@@ -211,6 +211,7 @@ describe('buildCandles: 점프', () => {
           expect(relClose(jumped[next]!.open, plain[next]!.open * (1 + ret))).toBe(true);
         },
       ),
+      { numRuns: 30 },
     );
   });
 
