@@ -1,5 +1,6 @@
-// engine 타입 (D-31). GameWorld는 3.6에서 채운다.
+// engine 타입 (D-31).
 
+import type { PriceTickMode } from '@/config/candles';
 import type { EventType } from '@/config/events';
 import type { Archetype, ByState, RegimeState } from './statsSchema';
 
@@ -126,4 +127,31 @@ export interface EventPlan {
   events: GameEvent[];
   /** 코인별(id 순서) 캔들 칸 번호 → 그 캔들의 점프. buildCandles에 그대로 넘긴다 */
   jumps: Map<number, Jump[]>[];
+}
+
+/** 세계에 들어간 이벤트. 일시정지 시점(이벤트 캔들의 세부 단계 substep) 가격을 함께 둔다 */
+export interface WorldEvent extends GameEvent {
+  /**
+   * 코인별(id 순서) 일시정지 가격 = 선택지 주문의 체결 가격 (FEATURES 2장).
+   * 처음 발생한 코인은 충격 절반 반영, 즉시 전파 대상은 반영 전, 늦은 전파 대상은 그때의 현재가,
+   * 시장 이벤트는 모든 코인 절반 반영. 모두 그 세부 단계의 가격이다
+   */
+  pausePrices: number[];
+}
+
+/** 한 판의 세계 (F-05~F-12). 같은 시드·통계·호가 모드면 같은 세계가 나온다 (같은 실행 환경 기준) */
+export interface GameWorld {
+  /** 요청한 시드. 기록에는 이 값을 저장한다 */
+  seed: number;
+  /** 비정상 시세로 다시 만든 횟수 (0이면 요청한 시드 그대로) */
+  attempt: number;
+  /** 사용한 통계의 schemaVersion */
+  schemaVersion: number;
+  priceTick: PriceTickMode;
+  coins: CoinSpec[];
+  /** 코인별(id 순서) 캔들. 과거 구간 CANDLES.history개 + 본게임 CANDLES.game개 */
+  candles: Candle[][];
+  events: WorldEvent[];
+  /** 폭락형이 없는 판은 null */
+  crash: CrashPlan | null;
 }

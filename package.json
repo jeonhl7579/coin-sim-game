@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "bench": "vitest bench --run --passWithNoTests"
+    "bench": "vitest bench --run --passWithNoTests --reporter=verbose"
   },
   "dependencies": {
     "react": "^19.3.1",
