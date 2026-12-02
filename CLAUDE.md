@@ -69,7 +69,7 @@ tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦),
 ## 반드시 지킬 규칙
 
 - `src/engine`과 `src/game`에서 `Math.random`, `Date.now`를 쓰지 않는다. 난수는 `rng.ts`를 주입받고, 시간은 경과 시간을 인자로 받는다.
-- 같은 시드와 통계면 같은 `GameWorld`가 나와야 한다. 이 결과를 바꾸는 변경은 스냅샷 갱신 이유를 PR에 적는다.
+- 같은 시드와 통계면 같은 `GameWorld`가 나와야 한다. 같은 기기에서는 비트 단위로 같고, 기기가 다르면 `Math.exp`·`log`·`cos` 등의 끝자리 차이로 가격이 약 1e-14 비율로 다를 수 있다(이슈 #5). 그래서 엔진 테스트는 해시를 상수로 고정하지 않고 기준값 스냅샷(`src/engine/__snapshots__/`)을 쓴다. 이 결과를 바꾸는 변경은 `npx vitest -u`로 스냅샷을 갱신하고 그 이유를 PR에 적는다.
 - 금액(현금, 묶인 현금, 수수료)은 원 단위 정수로 다루고, 수량은 소수 `number`로 둔다.
 - 반올림은 `src/game/money.ts`에서만 한다. 수수료는 올리고, 매도해서 받는 금액은 내린다. `Math.round·floor·ceil·trunc`는 engine과 money.ts 밖에서 ESLint로 막는다.
 - game은 `(이전 상태, 입력) → 새 상태`를 돌려주는 순수 함수로 만든다. store는 틱마다 `set`을 한 번만 한다.
