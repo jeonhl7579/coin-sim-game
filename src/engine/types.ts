@@ -55,3 +55,25 @@ export interface ReturnPaths {
   /** 폭락형이 없는 판은 null */
   crash: CrashPlan | null;
 }
+
+/** 캔들 하나 (F-10). 가격은 원 단위 실수다 (호가 모드면 호가 단위의 배수) */
+export interface Candle {
+  /** 직전 캔들의 종가 (첫 캔들은 코인의 시작 가격) */
+  open: number;
+  /** 시가와 세부 단계 가격 중 최대 */
+  high: number;
+  /** 시가와 세부 단계 가격 중 최소 */
+  low: number;
+  /** 마지막 세부 단계 가격 */
+  close: number;
+  /** 거래량 (코인 개수) */
+  volume: number;
+  /** 세부 단계 가격 SUBSTEPS개. 체결 판정과 화면 갱신이 이 가격으로 일어난다 */
+  substeps: number[];
+}
+
+/** 캔들 안의 가격 점프 (이벤트 충격). substep번째(1부터) 세부 단계부터 가격에 (1 + ret)을 곱한다 */
+export interface Jump {
+  substep: number;
+  ret: number;
+}
