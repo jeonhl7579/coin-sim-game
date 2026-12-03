@@ -100,7 +100,14 @@ const COMMON_SYNTAX = [
     message: '뉴스와 기록은 텍스트로만 렌더링한다.',
   },
   { selector: 'ExportDefaultDeclaration', message: '이름 붙인 export만 쓴다 (D-39).' },
+  // 동적 import()는 계층 규칙 검사를 받지 않으므로 통계 불러오기 한 곳으로 제한한다 (conventions 2장, D-05)
+  {
+    selector: 'ImportExpression',
+    message: '동적 import()는 src/engine/loadStats.ts에서만 쓴다 (conventions 2장).',
+  },
 ];
+const LOAD_STATS_FILE = 'src/engine/loadStats.ts';
+const WITHOUT_DYNAMIC_IMPORT = (list) => list.filter((s) => s.selector !== 'ImportExpression');
 const CURRENT_TIME_SYNTAX = [
   {
     selector: "NewExpression[callee.name='Date'][arguments.length=0]",
@@ -199,6 +206,16 @@ export default defineConfig(
         storageGlobal('sessionStorage'),
       ],
       'no-restricted-syntax': ['error', ...COMMON_SYNTAX, ...CURRENT_TIME_SYNTAX],
+    },
+  },
+  {
+    files: [LOAD_STATS_FILE],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...WITHOUT_DYNAMIC_IMPORT(COMMON_SYNTAX),
+        ...CURRENT_TIME_SYNTAX,
+      ],
     },
   },
   // engine은 난수 범위 계산에, money.ts는 금액 반올림에 Math.floor 등을 쓴다 (D-33)
