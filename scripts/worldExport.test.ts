@@ -43,6 +43,7 @@ describe('exportWorld', () => {
     const world = generateWorld(stats, 11, 'none');
     const paths = createReturns(stats, world.coins, attemptSeed(11, world.attempt));
     expect(summary.states).toHaveLength(LENGTH);
+    expect(summary.mood).toBe(paths.mood);
     expect(summary.states).toBe(paths.states.map((s) => STATE_CODES[s]).join(''));
     expect(Array.from(market)).toEqual(paths.market);
   });

@@ -56,6 +56,8 @@ export interface ReturnPaths {
   coins: number[][];
   /** 폭락형이 없는 판은 null */
   crash: CrashPlan | null;
+  /** 판의 시장 분위기 배율 (config MARKET_MOOD). 시장·고유 움직임의 변동성에 곱했다 */
+  mood: number;
 }
 
 /** 캔들 하나 (F-10). 가격은 원 단위 실수다 (호가 모드면 호가 단위의 배수) */

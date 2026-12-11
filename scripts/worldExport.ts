@@ -27,6 +27,8 @@ const LENGTH = CANDLES.history + CANDLES.game;
 export interface WorldSummary {
   seed: number;
   attempt: number;
+  /** 판의 시장 분위기 배율 (config MARKET_MOOD) */
+  mood: number;
   /** 캔들별 시장 상태, STATE_CODES 글자 LENGTH개 */
   states: string;
   coins: Omit<CoinSpec, 'name' | 'ticker' | 'intro'>[];
@@ -68,6 +70,7 @@ export function exportWorld(stats: StatsFile, seed: number): ExportedWorld {
     summary: {
       seed,
       attempt: world.attempt,
+      mood: paths.mood,
       states: paths.states.map((s) => STATE_CODES[s]).join(''),
       coins: world.coins.map(
         ({ id, displayArchetype, archetype, beta, volatility, crashVolatility, startPrice }) => ({
