@@ -141,7 +141,7 @@ export default defineConfig(
     },
   },
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },
-  { files: ['*.{js,ts}'], languageOptions: { globals: globals.node } },
+  { files: ['*.{js,ts}', 'scripts/**'], languageOptions: { globals: globals.node } },
 
   // ── src 공통 ──
   {

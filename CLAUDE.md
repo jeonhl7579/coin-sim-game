@@ -31,6 +31,7 @@ npm run typecheck      # tsc -p로 tsconfig 3개 검사 (src 전체, DOM 없는 
 npm run test           # Vitest (core: node, ui: jsdom)
 npm run test:coverage  # 커버리지 (engine·game 라인 90%)
 npm run bench          # 시세 생성·틱 처리 벤치마크
+npm run export:worlds  # 검증 리포트용 가상 시세 내보내기 (기본 1,000판 → ../coin-sim/data/interim/worlds/)
 npm run format         # Prettier로 고치기
 npm run format:check   # Prettier 검사 (CI)
 ```
@@ -49,6 +50,7 @@ src/components/      화면별 폴더(game/, result/, records/) + common/. 그�
 src/pages/           라우트당 1개(MainPage, PlayPage, ResultPage, RecordsPage). loader, useBlocker
 src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(components.css). 디자인 문서의 사본이라 직접 고치지 않는다 (D-94)
 data/stats/          게임용 통계 JSON (데이터 저장소가 만듦)
+scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다
 tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦), setup.ts. 테스트 파일은 대상 파일 옆에 둔다
 ```
 
