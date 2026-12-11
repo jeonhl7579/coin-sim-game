@@ -50,6 +50,7 @@ src/components/      화면별 폴더(game/, result/, records/) + common/. 그�
 src/pages/           라우트당 1개(MainPage, PlayPage, ResultPage, RecordsPage). loader, useBlocker
 src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(components.css). 디자인 문서의 사본이라 직접 고치지 않는다 (D-94)
 data/stats/          게임용 통계 JSON (데이터 저장소가 만듦)
+docs/realism/        현실감 검증 리포트 사본 (데이터 저장소 npm run report:copy). 손으로 고치지 않는다. 게임 README에서 링크
 scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다
 tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦), setup.ts. 테스트 파일은 대상 파일 옆에 둔다
 ```
@@ -112,6 +113,6 @@ tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦),
 ## 하지 않는 것
 
 - MVP 이후 기능(F-21, F-22, F-24, F-25, F-33)을 구현하지 않는다.
-- 현실감 검증 화면을 게임 안에 넣지 않는다. 검증은 데이터 저장소의 리포트와 README로만 한다.
+- 현실감 검증 화면을 게임 안에 넣지 않는다. 검증은 데이터 저장소의 리포트(사본 `docs/realism/`)와 README로만 한다.
 - 실제 뉴스 기사, 실제 코인 이름·티커를 게임에 쓰지 않는다.
 - 공매도, 레버리지, 섹터 이벤트를 넣지 않는다.
