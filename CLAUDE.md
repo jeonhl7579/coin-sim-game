@@ -31,6 +31,7 @@ npm run typecheck      # tsc -p로 tsconfig 3개 검사 (src 전체, DOM 없는 
 npm run test           # Vitest (core: node, ui: jsdom)
 npm run test:coverage  # 커버리지 (engine·game 라인 90%)
 npm run bench          # 시세 생성·틱 처리 벤치마크
+npm run export:worlds  # 검증 리포트용 가상 시세 내보내기 (기본 1,000판 → ../coin-sim/data/interim/worlds/)
 npm run format         # Prettier로 고치기
 npm run format:check   # Prettier 검사 (CI)
 ```
@@ -47,7 +48,10 @@ src/game/            시계, 주문, 포트폴리오, 이벤트 판정, 결과, 
 src/store/           Zustand gameStore 하나(game을 React에 연결, 타이머), recordsStorage.ts(localStorage)
 src/components/      화면별 폴더(game/, result/, records/) + common/. 그리기와 입력
 src/pages/           라우트당 1개(MainPage, PlayPage, ResultPage, RecordsPage). loader, useBlocker
+src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(components.css). 디자인 문서의 사본이라 직접 고치지 않는다 (D-94)
 data/stats/          게임용 통계 JSON (데이터 저장소가 만듦)
+docs/realism/        현실감 검증 리포트 사본 (데이터 저장소 npm run report:copy). 손으로 고치지 않는다. 게임 README에서 링크
+scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다
 tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦), setup.ts. 테스트 파일은 대상 파일 옆에 둔다
 ```
 
@@ -76,6 +80,7 @@ tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦),
 - 차트는 `setData`를 처음 그릴 때와 코인을 바꿀 때만 쓴다. 틱마다 `series.update`만 호출하고, 값은 store의 구독 함수로 받는다(React 렌더링 없이).
 - store는 store 훅 자체를 export하지 않고, 값 하나씩 반환하는 커스텀 훅(`useCoinPrice(id)`)과 `useGameActions()`만 export한다. 틱마다 게임 화면 전체가 다시 렌더링되게 하지 않는다.
 - 상승은 빨강과 ▲, 하락은 파랑과 ▼로 함께 표시한다. 파랑을 강조색으로 쓰지 않는다.
+- 색·간격·반경·그림자·모션·크기는 `src/styles/tokens.css`의 CSS 변수로만 쓴다. hex·rgb·px를 직접 쓰지 않는다.
 - 뉴스와 저장된 기록은 텍스트로만 렌더링한다. `dangerouslySetInnerHTML`을 쓰지 않는다.
 - localStorage 키에 버전을 붙인다(`coin-sim:records:v1`). 읽을 때 형식을 검증하고 깨진 항목은 건너뛴다.
 - 기록에는 시드와 통계 `schemaVersion`을 함께 저장한다.
@@ -108,6 +113,6 @@ tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦),
 ## 하지 않는 것
 
 - MVP 이후 기능(F-21, F-22, F-24, F-25, F-33)을 구현하지 않는다.
-- 현실감 검증 화면을 게임 안에 넣지 않는다. 검증은 데이터 저장소의 리포트와 README로만 한다.
+- 현실감 검증 화면을 게임 안에 넣지 않는다. 검증은 데이터 저장소의 리포트(사본 `docs/realism/`)와 README로만 한다.
 - 실제 뉴스 기사, 실제 코인 이름·티커를 게임에 쓰지 않는다.
 - 공매도, 레버리지, 섹터 이벤트를 넣지 않는다.

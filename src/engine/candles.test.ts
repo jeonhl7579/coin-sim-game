@@ -163,7 +163,7 @@ describe('buildCandles: 꼬리', () => {
     }
   });
 
-  it('폭락 구간의 1시간 변동성은 폭락 변동성으로 계산한다', () => {
+  it('폭락 구간의 1시간 변동성은 폭락 변동성으로 계산한다 (시장 분위기 배율 곱함)', () => {
     let s = 0;
     while (!createCoins(stats, s).some((c) => c.archetype === 'crash')) s++;
     const { coins, paths } = world(s);
@@ -172,11 +172,11 @@ describe('buildCandles: 꼬리', () => {
     const state = paths.states[plan.start]!;
     const marketPart = coin.beta * stats.market.volatility[state];
     expect(candleVolatility(stats, coin, paths, plan.start)).toBe(
-      Math.hypot(marketPart, coin.crashVolatility!),
+      Math.hypot(marketPart, coin.crashVolatility!) * paths.mood,
     );
     const before = paths.states[plan.start - 1]!;
     expect(candleVolatility(stats, coin, paths, plan.start - 1)).toBe(
-      Math.hypot(coin.beta * stats.market.volatility[before], coin.volatility[before]),
+      Math.hypot(coin.beta * stats.market.volatility[before], coin.volatility[before]) * paths.mood,
     );
   });
 });

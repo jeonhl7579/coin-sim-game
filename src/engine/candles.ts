@@ -31,7 +31,10 @@ export function tailCompressedQuantile(q: Quantiles, u: number, tailShare: numbe
   return vTop + ((u - pTop) / (1 - pTop)) * tailShare * (vMax - vTop);
 }
 
-/** t번째 캔들의 1시간 변동성 = √((β × 시장 변동성)² + 고유 변동성²). 폭락 구간은 폭락 변동성 */
+/**
+ * t번째 캔들의 1시간 변동성 = √((β × 시장 변동성)² + 고유 변동성²) × 시장 분위기 배율.
+ * 폭락 구간은 고유 변동성 대신 폭락 변동성
+ */
 export function candleVolatility(
   stats: StatsFile,
   coin: CoinSpec,
@@ -47,7 +50,7 @@ export function candleVolatility(
     t >= crash.start &&
     (crash.rebound === null || t < crash.rebound.start);
   const idio = inCrash ? coin.crashVolatility! : coin.volatility[state];
-  return Math.hypot(coin.beta * stats.market.volatility[state], idio);
+  return Math.hypot(coin.beta * stats.market.volatility[state], idio) * paths.mood;
 }
 
 /** 양 끝이 0인 무작위 다리 (길이 steps, 마지막 값은 0) */

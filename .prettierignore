@@ -5,6 +5,10 @@ package-lock.json
 data
 # 데이터 저장소가 만드는 고정 통계 (손으로 고치지 않음)
 tests/fixtures/*.json
+# 디자인 문서 저장소의 토큰 사본 (손으로 고치지 않음, D-94)
+src/styles
+# 데이터 저장소가 만드는 현실감 검증 리포트 사본 (손으로 고치지 않음)
+docs/realism
 
 # 한국어 표가 다시 정렬되지 않게
 CLAUDE.md
