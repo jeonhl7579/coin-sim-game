@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { MARKET_MOOD } from '@/config/market';
 import fixture from '@tests/fixtures/stats.small.json';
 import { bootstrapPath } from './bootstrap';
-import { createMarketPath } from './market';
+import { createMarketPath, drawMarketMood } from './market';
 import { createRegimes } from './regime';
 import { createRng } from './rng';
 import type { StatsFile } from './statsSchema';
@@ -17,5 +18,26 @@ describe('createMarketPath', () => {
     market.forEach((r, t) => {
       expect(r).toBe(z[t]! * stats.market.volatility[states[t]!]);
     });
+  });
+});
+
+describe('drawMarketMood', () => {
+  it('config 분포 안의 값을 난수 1개로 뽑는다', () => {
+    const a = createRng(5);
+    const b = createRng(5);
+    const mood = drawMarketMood(a);
+    b.next();
+    expect(a.next()).toBe(b.next());
+    expect(mood).toBeGreaterThanOrEqual(MARKET_MOOD.v[0]);
+    expect(mood).toBeLessThanOrEqual(MARKET_MOOD.v[MARKET_MOOD.v.length - 1]!);
+  });
+
+  it('많이 뽑으면 중앙값은 config의 p50, 제곱평균은 약 1 (평균 분산이 그대로)', () => {
+    const rng = createRng(9);
+    const draws = Array.from({ length: 20_000 }, () => drawMarketMood(rng)).sort((x, y) => x - y);
+    expect(draws[10_000]!).toBeCloseTo(MARKET_MOOD.v[4], 1);
+    const rms = Math.sqrt(draws.reduce((sum, m) => sum + m * m, 0) / draws.length);
+    expect(rms).toBeGreaterThan(0.95);
+    expect(rms).toBeLessThan(1.05);
   });
 });

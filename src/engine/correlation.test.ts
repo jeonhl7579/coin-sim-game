@@ -2,8 +2,11 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import fixture from '@tests/fixtures/stats.small.json';
 import { CANDLES } from '@/config/world';
+import { bootstrapPath } from './bootstrap';
 import { createCoins } from './coinFactory';
 import { combineReturns, createReturns } from './correlation';
+import { createMarketPath, drawMarketMood } from './market';
+import { createRng, deriveSeed } from './rng';
 import type { StatsFile } from './statsSchema';
 import type { CoinSpec } from './types';
 
@@ -106,5 +109,21 @@ describe('createReturns', () => {
     const coins = createCoins(stats, 11);
     const r = createReturns(stats, coins, 11);
     expect(new Set(r.idio.map((row) => row.join())).size).toBe(10);
+  });
+
+  it('시장 분위기 배율: 판마다 하나를 뽑아 시장과 고유 움직임에 곱한다', () => {
+    const s = 11;
+    const coins = createCoins(stats, s);
+    const r = createReturns(stats, coins, s);
+    expect(r.mood).toBe(drawMarketMood(createRng(deriveSeed(s, 'mood'))));
+    const market = createMarketPath(stats, r.states, createRng(deriveSeed(s, 'market')));
+    expect(r.market).toEqual(market.map((x) => x * r.mood));
+    const coin = coins.find((c) => c.archetype !== 'crash')!;
+    const z = bootstrapPath(
+      r.states,
+      stats.archetypes[coin.displayArchetype].segments,
+      createRng(deriveSeed(s, `paths:${coin.id}`)),
+    );
+    expect(r.idio[coin.id]).toEqual(z.map((x, t) => x * coin.volatility[r.states[t]!] * r.mood));
   });
 });
