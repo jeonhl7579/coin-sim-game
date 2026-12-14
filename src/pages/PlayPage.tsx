@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { GameScreen } from '@/components/game/GameScreen';
 import { LoadingScreen } from '@/components/game/LoadingScreen';
-import { useClockPhase, useGameActions, useGameStatus } from '@/store/gameStore';
+import { useClockPhase, useGameActions } from '@/store/gameStore';
 import styles from './PlayPage.module.css';
 
 // 게임 라우트 (/play): 판의 수명을 맡는다 (conventions 4장 "판의 수명").
@@ -9,13 +10,11 @@ import styles from './PlayPage.module.css';
 // - S-03 로딩이 끝나면(카드 공개 + 멈춤) 시장 진입: 바닥이 bg-lobby → bg로 바뀌고 S-04가 페이드 인
 // - 탭을 옮기거나 창을 최소화하면 자동 일시정지. 돌아와도 자동으로 재개하지 않는다 (PROCESS 3장, FR-11)
 // - 재생·일시정지 중 새로고침·창 닫기는 브라우저 경고 (PROCESS 3장, D-101)
-// S-04 게임 화면은 5.5에서 그린다.
 export function PlayPage() {
   const [params, setParams] = useSearchParams();
   const seed = params.get('seed');
   const tick = params.get('tick');
   const { startGame, leaveGame, pause } = useGameActions();
-  const status = useGameStatus();
   const phase = useClockPhase();
   const [attempt, setAttempt] = useState(0);
   // 판마다 다른 열쇠. 시장에 들어간 판의 열쇠를 기억해 새 판이면 다시 로딩부터 보인다
@@ -73,10 +72,7 @@ export function PlayPage() {
     <main className={`${styles.play} ${entered ? styles.market : styles.lobby}`}>
       {entered ? (
         <div className={styles.enter}>
-          <h1>게임 (S-04)</h1>
-          <p>
-            {status} · {phase ?? '-'}
-          </p>
+          <GameScreen />
         </div>
       ) : (
         <LoadingScreen key={run} onDone={enter} onRetry={retry} />

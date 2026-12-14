@@ -1,31 +1,50 @@
 import { create } from 'zustand';
+import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type { Speed } from '@/config/game';
 import type { Candle, CoinSpec } from '@/engine/types';
 import { pause as pauseClock, play as playClock, setSpeed as setClockSpeed } from '@/game/clock';
 import type { ClockPhase } from '@/game/clock';
-import { formatRate, formatWon, formatPrice, type Direction } from '@/game/format';
+import {
+  candleOpenTime,
+  formatGameDay,
+  formatGameTime,
+  formatPrice,
+  formatQuantity,
+  formatRate,
+  formatSignedWon,
+  formatTimeOfDay,
+  formatWon,
+  tickTime,
+  type Direction,
+} from '@/game/format';
 import {
   applyOrder,
+  candleProgress,
   candlesUpTo,
   candleUpdates,
   createGameState,
   createSession,
+  holdingSummary,
+  lastClosedCandle,
   loadGameStats,
+  orderCapacity,
   parsePriceTick,
   parseSeed,
   priceAt,
   priceChange,
+  previewOrder,
+  ratioValue,
   SEED_MAX,
   stepGame,
   totalAssetOf,
   totalReturnOf,
   type GameSession,
   type GameState,
-  type IndexedCandle,
   type OrderAction,
 } from '@/game/session';
-import type { Holding, LimitOrder, OrderResult } from '@/game/types';
+import { tiedCash } from '@/game/portfolio';
+import type { Fill, Holding, LimitOrder, OrderResult, Side } from '@/game/types';
 
 // 게임 store (ViewModel, D-22). game을 React에 연결하고 게임 시계의 실제 타이머(rAF)를 둔다 (conventions 4장).
 // D-25: 도메인별 store 하나. D-26: store 훅 자체는 export하지 않고,
@@ -195,6 +214,22 @@ const actions = {
   selectCoin: (coinId: number): void => {
     useGameStore.setState({ selectedCoin: coinId });
   },
+
+  /**
+   * 비율 버튼 (D-98 ②): 지금 상태로 계산한 값을 입력칸 글자로 돌려준다.
+   * 시장가 매수는 금액(원), 나머지는 수량. price는 지정가 매수일 때만 쓴다
+   */
+  ratioInput: (
+    order: { coinId: number; side: Side; type: 'market' | 'limit'; price: number },
+    ratio: number,
+  ): string => {
+    const { game } = useGameStore.getState();
+    if (!game) return '';
+    const value = ratioValue(game, order, ratio);
+    return order.side === 'buy' && order.type === 'market'
+      ? formatWon(value)
+      : formatQuantity(value);
+  },
 };
 
 export type GameActions = typeof actions;
@@ -301,27 +336,210 @@ export function useFillCount(): number {
   return useGameStore((s) => s.game?.trade.fills.length ?? 0);
 }
 
+// ── S-04 화면용 훅 (D-103) ────────────────────────────────
+
+/** 상단바 게임 시각 (D+3 14:06) */
+export function useGameTimeText(): string {
+  return useGameStore((s) => formatGameTime(tickTime(tickOf(s))));
+}
+
+/** 진행 (지금 캔들 / 600, 준비 상태 0) */
+export function useProgress(): { current: number; total: number } {
+  return useGameStore(useShallow((s) => candleProgress(tickOf(s))));
+}
+
+/**
+ * 마지막으로 끝난 캔들의 열쇠 (가격 깜빡임, PT-24): "칸번호:방향". 캔들이 끝날 때만 바뀐다.
+ * 아직 끝난 캔들이 없거나 판이 없으면 ''
+ */
+export function useCandleFlash(coinId: number): string {
+  return useGameStore((s) => {
+    if (!s.session) return '';
+    const closed = lastClosedCandle(s.session, coinId, tickOf(s));
+    return closed ? `${closed.index}:${closed.direction}` : '';
+  });
+}
+
+/** 묶인 현금 표시 */
+export function useTiedCashText(): string {
+  return useGameStore((s) => (s.game ? formatWon(tiedCash(s.game.trade)) : ''));
+}
+
+/** 보유한 코인 id (id 순서) */
+export function useHeldCoins(): readonly number[] {
+  return useGameStore(
+    useShallow((s) =>
+      (s.game?.trade.holdings ?? []).flatMap((h, coinId) => (h.quantity > 0 ? [coinId] : [])),
+    ),
+  );
+}
+
+/** 보유 현황 한 줄 (표시 글자). 보유하지 않으면 null */
+export function useHoldingRow(coinId: number): {
+  quantity: string;
+  average: string;
+  value: string;
+  pnl: string;
+  pnlDirection: Direction;
+} | null {
+  return useGameStore(
+    useShallow((s) => {
+      if (!s.session || !s.game) return null;
+      const row = holdingSummary(s.session, s.game, coinId);
+      if (!row) return null;
+      const pnl = formatSignedWon(row.pnl);
+      return {
+        quantity: formatQuantity(row.quantity),
+        average: formatPrice(row.average),
+        value: formatWon(row.value),
+        pnl: pnl.text,
+        pnlDirection: pnl.direction,
+      };
+    }),
+  );
+}
+
+/** 평균 매수가 (차트 선). 보유하지 않으면 null */
+export function useAveragePrice(coinId: number): number | null {
+  return useGameStore((s) =>
+    s.session && s.game ? (holdingSummary(s.session, s.game, coinId)?.average ?? null) : null,
+  );
+}
+
+/** 대기 중인 지정가 목록 (표시 글자) */
+export function useOrderRows(): { id: number; coinId: number; what: string; detail: string }[] {
+  const orders = useOrders();
+  const coins = useCoins();
+  return useMemo(
+    () =>
+      orders.map((o) => ({
+        id: o.id,
+        coinId: o.coinId,
+        what: `${coins[o.coinId]?.ticker ?? ''} ${o.side === 'buy' ? '매수' : '매도'} · ${formatQuantity(o.quantity)}개`,
+        detail: `지정가 ${formatPrice(o.price)}`,
+      })),
+    [orders, coins],
+  );
+}
+
+/** 체결 내역 (판에서 일어난 순서). 체결이 없으면 같은 배열 */
+export function useFills(): readonly Fill[] {
+  return useGameStore((s) => s.game?.trade.fills ?? NO_FILLS);
+}
+const NO_FILLS: readonly Fill[] = [];
+
+/** 체결 알림 글자 (토스트): 매수 체결 / ARK 0.05개 · 2,410,500 (체결 금액, 수수료 제외) */
+export function useFillMessages(): { title: string; body: string }[] {
+  const fills = useFills();
+  const coins = useCoins();
+  return useMemo(
+    () =>
+      fills.map((f) => ({
+        title: f.side === 'buy' ? '매수 체결' : '매도 체결',
+        body: `${coins[f.coinId]?.ticker ?? ''} ${formatQuantity(f.quantity)}개 · ${formatWon(f.amount)}`,
+      })),
+    [fills, coins],
+  );
+}
+
+/** 주문 가능 표시: 매수는 쓸 수 있는 현금(원), 매도는 주문 가능 수량 */
+export function useOrderCapacityText(coinId: number, side: Side): string {
+  return useGameStore((s) => {
+    if (!s.game) return '';
+    const value = orderCapacity(s.game, coinId, side);
+    return side === 'buy' ? formatWon(value) : formatQuantity(value);
+  });
+}
+
+/**
+ * 주문 미리보기 (주문 패널): 넣으면 어떻게 될지와 표시 글자. 주문 입력이 없으면 null.
+ * reasonValue는 이유에 맞춰 원·수량·호가 단위 글자로 바꿔 둔다
+ */
+export function useOrderPreview(action: OrderAction | null): {
+  ok: boolean;
+  reason: ReturnType<typeof previewOrder>['reason'];
+  reasonValue: string;
+  amount: string;
+  fee: string;
+} | null {
+  return useGameStore(
+    useShallow((s) => {
+      if (!action || !s.session || !s.game) return null;
+      const p = previewOrder(s.session, s.game, action);
+      const wonReason =
+        p.reason === 'belowMinimum' ||
+        (p.reason === 'insufficientCash' && action.type === 'marketBuy');
+      return {
+        ok: p.ok,
+        reason: p.reason,
+        reasonValue:
+          p.reasonValue === null
+            ? ''
+            : wonReason
+              ? formatWon(p.reasonValue)
+              : formatQuantity(p.reasonValue),
+        amount: p.amount > 0 ? formatWon(p.amount) : '—',
+        fee: p.amount > 0 ? formatWon(p.fee) : '—',
+      };
+    }),
+  );
+}
+
 // ── 차트 구독 (D-28) ───────────────────────────────────────
 // 차트는 React 렌더링 없이 처음 한 번 setData, 그 뒤로는 바뀐 캔들만 series.update 한다.
 
+/**
+ * 차트 시각: 게임 시각(D+1 00:00부터 흐른 초)에 하루의 배수를 더해 양수로 만든 값.
+ * 하루의 배수라 차트의 날짜 경계가 게임의 자정과 맞는다
+ */
+const CHART_EPOCH = 10 * 24 * 60 * 60;
+
+/** 차트에 넘기는 캔들 (time = 캔들 시작 시각) */
+export interface ChartCandle extends Omit<Candle, 'substeps'> {
+  index: number;
+  time: number;
+}
+
+function toChart(index: number, candle: Candle): ChartCandle {
+  const { open, high, low, close, volume } = candle;
+  return { index, time: candleOpenTime(index) + CHART_EPOCH, open, high, low, close, volume };
+}
+
 /** 지금까지 보이는 캔들 전체 (setData용). 판이 없으면 빈 배열 */
-export function getChartCandles(coinId: number): Candle[] {
+export function getChartCandles(coinId: number): ChartCandle[] {
   const s = useGameStore.getState();
-  return s.session ? candlesUpTo(s.session, coinId, tickOf(s)) : [];
+  return s.session ? candlesUpTo(s.session, coinId, tickOf(s)).map((c, i) => toChart(i, c)) : [];
 }
 
 /** 틱이 진행될 때마다 바뀐 캔들을 받는다. 같은 판 안에서만 부른다. 돌려준 함수로 해제 */
 export function subscribeCandles(
   coinId: number,
-  listener: (updates: IndexedCandle[]) => void,
+  listener: (updates: ChartCandle[]) => void,
 ): () => void {
   return useGameStore.subscribe((s, prev) => {
     if (!s.session || s.session !== prev.session) return;
     const tick = tickOf(s);
     const before = tickOf(prev);
-    if (tick > before) listener(candleUpdates(s.session, coinId, before, tick));
+    if (tick > before) {
+      listener(
+        candleUpdates(s.session, coinId, before, tick).map((u) => toChart(u.index, u.candle)),
+      );
+    }
   });
 }
+
+/** 본게임이 시작하는 차트 시각 (준비 상태의 "재생 시작 지점") */
+export function chartStartTime(): number {
+  return tickTime(-1) + CHART_EPOCH;
+}
+
+/** 차트 글자: 가격 축은 가격 표시 규칙, 시간 축은 게임 시각 (D-103) */
+export const chartFormat = {
+  price: (price: number): string => formatPrice(price),
+  time: (time: number): string => formatGameTime(time - CHART_EPOCH),
+  day: (time: number): string => formatGameDay(time - CHART_EPOCH),
+  timeOfDay: (time: number): string => formatTimeOfDay(time - CHART_EPOCH),
+};
 
 // D-29: tests/setup.ts에서 테스트마다 호출한다.
 export function resetGameStore(): void {

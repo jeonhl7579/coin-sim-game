@@ -5,19 +5,26 @@ import { MONEY, PRICE_CHANGE } from '@/config/game';
 import { CANDLES, SUBSTEPS } from '@/config/world';
 import type { StatsFile } from '@/engine/statsSchema';
 import { pause, play } from './clock';
+import { feeOf, floorWon } from './money';
 import { tiedCash } from './portfolio';
 import {
   applyOrder,
+  candleProgress,
   candlesUpTo,
   candleUpdates,
   createGameState,
   createSession,
+  holdingSummary,
   isValidSeed,
+  lastClosedCandle,
   marketView,
+  orderCapacity,
   parsePriceTick,
   parseSeed,
   priceAt,
   priceChange,
+  previewOrder,
+  ratioValue,
   SEED_MAX,
   stepGame,
   totalAssetOf,
@@ -323,5 +330,94 @@ describe('불변식 (fast-check, 판 전체)', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('화면용 (S-04, D-103)', () => {
+  it('진행: 준비 상태 0/600, 틱 0~9는 1번째 캔들, 마지막 틱은 600', () => {
+    expect(candleProgress(-1)).toEqual({ current: 0, total: 600 });
+    expect(candleProgress(0).current).toBe(1);
+    expect(candleProgress(9).current).toBe(1);
+    expect(candleProgress(10).current).toBe(2);
+    expect(candleProgress(TICKS - 1).current).toBe(600);
+  });
+
+  it('마지막으로 끝난 캔들과 방향 (종가 vs 시가)', () => {
+    const candles = session.world.candles[0]!;
+    expect(lastClosedCandle(session, 0, 8)).toBeNull();
+    const first = lastClosedCandle(session, 0, 9)!;
+    expect(first.index).toBe(CANDLES.history);
+    const c = candles[CANDLES.history]!;
+    expect(first.direction).toBe(c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'flat');
+    expect(lastClosedCandle(session, 0, 15)!.index).toBe(CANDLES.history);
+    expect(lastClosedCandle(session, 0, 19)!.index).toBe(CANDLES.history + 1);
+  });
+
+  it('주문 미리보기: 상태를 바꾸지 않고 금액·수수료와 거부 이유', () => {
+    const state = createGameState(session);
+    const ok = previewOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 1_000_000 });
+    expect(ok.ok).toBe(true);
+    expect(ok.amount).toBeLessThanOrEqual(1_000_000);
+    expect(ok.fee).toBe(feeOf(ok.amount));
+    expect(state.trade.cash).toBe(MONEY.startCash);
+    const tooMuch = previewOrder(session, state, {
+      type: 'marketBuy',
+      coinId: 0,
+      amount: 20_000_000,
+    });
+    expect(tooMuch).toMatchObject({ ok: false, reason: 'insufficientCash' });
+    expect(tooMuch.reasonValue).toBe(
+      ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 1),
+    );
+    expect(tooMuch.amount).toBeGreaterThan(MONEY.startCash);
+    const small = previewOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 100 });
+    expect(small).toMatchObject({ ok: false, reason: 'belowMinimum', reasonValue: 5_000 });
+    const empty = previewOrder(session, state, { type: 'marketSell', coinId: 0, quantity: 0 });
+    expect(empty).toMatchObject({ ok: false, reason: 'invalidInput', amount: 0, fee: 0 });
+    const price = priceAt(session, 0, -1) * 0.9;
+    const limit = previewOrder(session, state, {
+      type: 'limit',
+      coinId: 0,
+      side: 'buy',
+      price,
+      quantity: 1_000_000 / price,
+    });
+    expect(limit.ok).toBe(true);
+    expect(limit.amount).toBeGreaterThan(999_000);
+  });
+
+  it('비율 버튼과 주문 가능', () => {
+    let state = createGameState(session);
+    expect(orderCapacity(state, 0, 'buy')).toBe(MONEY.startCash);
+    const all = ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 1);
+    expect(all + feeOf(all)).toBeLessThanOrEqual(MONEY.startCash);
+    expect(ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 0.25)).toBe(
+      floorWon(all * 0.25),
+    );
+    state = order(state, { type: 'marketBuy', coinId: 1, amount: 1_000_000 });
+    const held = state.trade.holdings[1]!.quantity;
+    expect(orderCapacity(state, 1, 'sell')).toBe(held);
+    expect(ratioValue(state, { coinId: 1, side: 'sell', type: 'market', price: 0 }, 1)).toBe(held);
+    const half = ratioValue(state, { coinId: 1, side: 'sell', type: 'limit', price: 1 }, 0.5);
+    expect(half).toBeLessThanOrEqual(held / 2);
+    const p = priceAt(session, 2, -1);
+    const q = ratioValue(state, { coinId: 2, side: 'buy', type: 'limit', price: p }, 1);
+    expect(
+      applyOrder(session, state, { type: 'limit', coinId: 2, side: 'buy', price: p, quantity: q })
+        .result.ok,
+    ).toBe(true);
+  });
+
+  it('보유 한 줄: 평균가·평가금액·손익, 보유하지 않으면 null', () => {
+    let state = createGameState(session);
+    expect(holdingSummary(session, state, 3)).toBeNull();
+    state = order(state, { type: 'marketBuy', coinId: 3, amount: 1_000_000 });
+    const row = holdingSummary(session, state, 3)!;
+    const price = priceAt(session, 3, -1);
+    // 체결 금액을 올림하므로 평균가는 현재가보다 아주 조금 높을 수 있다
+    expect(row.average / price).toBeCloseTo(1, 6);
+    expect(row.average).toBeGreaterThanOrEqual(price);
+    expect(row.value).toBeCloseTo(row.quantity * price, 6);
+    expect(row.pnl).toBeCloseTo(row.value - state.trade.holdings[3]!.cost, 6);
   });
 });

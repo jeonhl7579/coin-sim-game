@@ -7,3 +7,11 @@
 export const MOBILE = {
   maxShortSide: 1024,
 } as const;
+
+/**
+ * 게임 시각 표시 (S-04 상단바·차트 시간축, D-103): 본게임은 D+1 09:00에 시작하고 캔들 하나가 1시간이다.
+ * 과거 구간은 D-1, D-2…로 거꾸로 센다(0일 없음). 시작 시각은 화면 시안을 따랐다
+ */
+export const GAME_CLOCK = {
+  startHour: 9,
+} as const;

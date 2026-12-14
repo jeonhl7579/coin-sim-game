@@ -22,7 +22,7 @@ function renderPlay(url = '/play?seed=7') {
 /** 판 준비 + 카드 공개 + 멈춤을 지나 S-04로 들어간 뒤 */
 async function renderEntered(url?: string) {
   renderPlay(url);
-  await screen.findByRole('heading', { name: '게임 (S-04)' });
+  await screen.findByRole('list', { name: '코인 목록' });
 }
 
 const phase = () => renderHook(() => useClockPhase()).result.current;
@@ -104,9 +104,9 @@ describe('S-03 로딩', () => {
       screen.getByRole('heading', { name: '이번 판의 코인이 정해졌어요' }),
     ).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(999));
-    expect(screen.queryByRole('heading', { name: '게임 (S-04)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '코인 목록' })).not.toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(1));
-    expect(screen.getByRole('heading', { name: '게임 (S-04)' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '코인 목록' })).toBeInTheDocument();
   });
 
   it('불러오기 실패: 네트워크 안내와 [다시 시도]·[메인으로]', async () => {
@@ -125,7 +125,7 @@ describe('S-03 로딩', () => {
     renderPlay('/play?seed=7&tick=1');
     expect(await screen.findByRole('alert')).toHaveTextContent('이번 판의 시세를 만들지 못했어요');
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }));
-    await screen.findByRole('heading', { name: '게임 (S-04)' });
+    await screen.findByRole('list', { name: '코인 목록' });
     expect(router.state.location.search).toBe('?tick=1');
     expect(console.info).toHaveBeenLastCalledWith(
       expect.stringMatching(/^\[coin-sim] 시드 \d+ \(호가 모드\)$/),
