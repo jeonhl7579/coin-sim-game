@@ -8,6 +8,7 @@ import type { ClockPhase } from '@/game/clock';
 import {
   candleOpenTime,
   formatFeeRate,
+  formatGameGuide,
   formatGameDay,
   formatGameTime,
   formatPrice,
@@ -18,6 +19,7 @@ import {
   formatWon,
   tickTime,
   type Direction,
+  type GameGuide,
 } from '@/game/format';
 import {
   applyOrder,
@@ -343,6 +345,12 @@ export function useFillCount(): number {
 export function useFeeRateText(): string {
   return formatFeeRate();
 }
+
+/** 시작 안내 모달의 숫자 (판 길이, 배속별 시간, 시작 자금). 설정값이라 판마다 같다 (D-105) */
+export function useGameGuide(): GameGuide {
+  return GAME_GUIDE;
+}
+const GAME_GUIDE = formatGameGuide();
 
 /** 상단바 게임 시각 (D+3 14:06) */
 export function useGameTimeText(): string {

@@ -5,7 +5,7 @@
 import { GAME_CLOCK } from '@/config/screen';
 import { CANDLES, SUBSTEPS } from '@/config/world';
 import { tickOf } from '@/engine/candles';
-import { MONEY } from '@/config/game';
+import { MONEY, TEMPO, type Speed } from '@/config/game';
 import { floorWon } from './money';
 
 export type Direction = 'up' | 'down' | 'flat';
@@ -130,4 +130,36 @@ export function formatTimeOfDay(seconds: number): string {
 /** 게임 시각 (D+3 14:06) */
 export function formatGameTime(seconds: number): string {
   return `${formatGameDay(seconds)} ${formatTimeOfDay(seconds)}`;
+}
+
+// ── 시작 안내 모달 (D-105) ─────────────────────────────────
+// 문구의 숫자는 설정값에서 만든다 (설정을 바꾸면 안내도 따라 바뀜)
+
+const GUIDE_NUMBER = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const MAN = 10_000;
+
+export interface GameGuide {
+  /** 한 판의 게임 안 날짜 수 (25) */
+  days: string;
+  /** 본게임 캔들 수 (600) */
+  candles: string;
+  /** 배속별 한 판의 실제 시간 (분) */
+  minutes: Record<Speed, string>;
+  /** 시작 자금. 만 원으로 나누어떨어지면 "1,000만", 아니면 원 단위 */
+  startCash: string;
+}
+
+/** 시작 안내 모달의 숫자: 판 길이(게임 안 날짜·캔들 수), 배속별 실제 시간, 시작 자금 */
+export function formatGameGuide(): GameGuide {
+  const minutes = (speed: Speed) =>
+    GUIDE_NUMBER.format((CANDLES.game * TEMPO.candleMs[speed]) / (MINUTE * 1000));
+  return {
+    days: GUIDE_NUMBER.format((CANDLES.game * HOUR) / DAY),
+    candles: WON.format(CANDLES.game),
+    minutes: { 1: minutes(1), 2: minutes(2), 3: minutes(3) },
+    startCash:
+      MONEY.startCash % MAN === 0
+        ? `${WON.format(MONEY.startCash / MAN)}만`
+        : formatWon(MONEY.startCash),
+  };
 }

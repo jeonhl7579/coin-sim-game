@@ -6,9 +6,11 @@ import { GameScreen } from './GameScreen';
 
 let actions: GameActions;
 
-async function renderGame() {
+/** 판을 만들고 S-04를 그린다. 시작 안내 모달(D-105)은 [차트 먼저 보기]로 닫아 준비 상태에서 시작한다 */
+async function renderGame({ intro = false }: { intro?: boolean } = {}) {
   await act(() => actions.startGame({ seed: '7', tick: null }));
   render(<GameScreen />);
+  if (!intro) run(() => screen.getByRole('button', { name: '차트 먼저 보기' }).click());
 }
 
 /** 동기 act (반환값 thenable은 기다릴 필요가 없다) */
@@ -26,6 +28,48 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('S-04 시작 안내 모달 (D-105)', () => {
+  const dialog = () => screen.getByRole('dialog', { name: '이번 판의 코인이에요' });
+
+  it('시장에 들어오면 코인 10개와 진행 방법을 띄우고 뒤 화면을 막는다', async () => {
+    await renderGame({ intro: true });
+    const coins = within(within(dialog()).getByRole('list', { name: '이번 판의 코인' }));
+    expect(coins.getAllByRole('listitem')).toHaveLength(10);
+    expect(within(dialog()).getByText(/게임 안 25일\(캔들 600개\)/)).toBeInTheDocument();
+    expect(within(dialog()).getByText(/1,000만 원/)).toBeInTheDocument();
+    expect(screen.getByRole('banner').closest('[inert]')).not.toBeNull();
+    expect(within(dialog()).getByRole('button', { name: '바로 시작' })).toHaveFocus();
+  });
+
+  it('덮개를 누르거나 Esc를 눌러도 닫히지 않는다', async () => {
+    const user = userEvent.setup();
+    await renderGame({ intro: true });
+    const scrim = dialog().parentElement;
+    if (!scrim) throw new Error('덮개가 없음');
+    await user.click(scrim);
+    await user.keyboard('{Escape}');
+    expect(dialog()).toBeInTheDocument();
+  });
+
+  it('[차트 먼저 보기]는 닫고 준비 상태로 남는다', async () => {
+    const user = userEvent.setup();
+    await renderGame({ intro: true });
+    await user.click(screen.getByRole('button', { name: '차트 먼저 보기' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('banner').closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: '▶ 재생' })).toBeInTheDocument();
+  });
+
+  it('[바로 시작]은 닫고 재생한다', async () => {
+    const user = userEvent.setup();
+    await renderGame({ intro: true });
+    await user.click(screen.getByRole('button', { name: '바로 시작' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '진행' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '▶재생' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
 
 describe('S-04 상단바', () => {
