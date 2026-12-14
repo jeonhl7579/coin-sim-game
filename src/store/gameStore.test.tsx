@@ -1,8 +1,8 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '@tests/fixtures/stats.small.json';
+import { loadGameStatsMock } from '@tests/statsMock';
 import type { StatsFile } from '@/engine/statsSchema';
-import { loadGameStats as loadStatsMock } from '@/game/session';
 import {
   getChartCandles,
   subscribeCandles,
@@ -21,7 +21,7 @@ import {
   useTotalReturn,
 } from './gameStore';
 
-const loadGameStats = vi.mocked(loadStatsMock);
+const loadGameStats = loadGameStatsMock;
 
 let actions: GameActions;
 
@@ -89,7 +89,17 @@ describe('판 시작 (P-2)', () => {
     loadGameStats.mockRejectedValueOnce(new Error('청크를 불러오지 못함'));
     await start();
     expect(renderHook(() => useGameStatus()).result.current).toBe('error');
-    expect(renderHook(() => useGameError()).result.current).toBe('청크를 불러오지 못함');
+    expect(renderHook(() => useGameError()).result.current).toEqual({
+      kind: 'load',
+      message: '청크를 불러오지 못함',
+    });
+  });
+
+  it('통계는 불러왔는데 세계를 만들지 못하면 생성 실패 (D-102)', async () => {
+    // 스키마 버전이 맞지 않는 통계: 생성 단계에서 던진다
+    loadGameStats.mockResolvedValueOnce({ ...fixture, regimes: null } as unknown as StatsFile);
+    await start();
+    expect(renderHook(() => useGameError()).result.current?.kind).toBe('generate');
   });
 
   it('불러오는 중에 떠나면 늦게 끝난 결과를 버린다 (StrictMode 두 번 실행)', async () => {

@@ -35,10 +35,19 @@ import type { Holding, LimitOrder, OrderResult } from '@/game/types';
 /** 판 불러오기 상태: 없음 → 통계 불러오기·세계 생성 중 → 준비됨 / 실패 */
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+/**
+ * 실패 종류 (S-03): 통계를 불러오지 못함(네트워크·배포 직후 청크) / 시세를 만들지 못함(다시 만들어도 비정상, PT-11).
+ * 안내 문구와 [다시 시도] 동작이 다르다 (D-102)
+ */
+export interface LoadError {
+  kind: 'load' | 'generate';
+  message: string;
+}
+
 interface GameStoreState {
   status: LoadStatus;
-  /** 불러오기·생성 실패 메시지 (S-03 안내) */
-  error: string | null;
+  /** 불러오기·생성 실패 (S-03 안내) */
+  error: LoadError | null;
   session: GameSession | null;
   game: GameState | null;
   /** 선택한 코인 (차트·주문 패널) */
@@ -121,20 +130,34 @@ const actions = {
     const seed = parsed ?? randomSeed();
     const priceTick = parsePriceTick(params.tick);
     useGameStore.setState({ ...initialState, status: 'loading' });
+    const fail = (kind: LoadError['kind'], error: unknown) => {
+      if (myRun !== run) return;
+      const message = error instanceof Error ? error.message : String(error);
+      useGameStore.setState({ status: 'error', error: { kind, message } });
+    };
+    let stats;
     try {
-      const stats = await loadGameStats();
-      if (myRun !== run) return;
-      const session = createSession(stats, seed, priceTick);
-      // 플레이테스트에서 같은 판을 ?seed=로 다시 내려면 시드를 알아야 한다 (D-101)
-      console.info(`[coin-sim] 시드 ${seed}${priceTick === 'tick' ? ' (호가 모드)' : ''}`);
-      useGameStore.setState({ status: 'ready', session, game: createGameState(session) });
+      stats = await loadGameStats();
     } catch (error) {
-      if (myRun !== run) return;
-      useGameStore.setState({
-        status: 'error',
-        error: error instanceof Error ? error.message : String(error),
-      });
+      fail('load', error);
+      return;
     }
+    if (myRun !== run) return;
+    let session;
+    try {
+      session = createSession(stats, seed, priceTick);
+    } catch (error) {
+      fail('generate', error);
+      return;
+    }
+    // 플레이테스트에서 같은 판을 ?seed=로 다시 내려면 시드를 알아야 한다 (D-101).
+    // 비정상 시세로 다시 만들었으면 횟수도 남긴다. 화면에는 보이지 않는다 (PT-11, D-102)
+    const notes = [
+      priceTick === 'tick' ? '호가 모드' : null,
+      session.world.attempt > 0 ? `시세 다시 생성 ${session.world.attempt}번` : null,
+    ].filter((note) => note !== null);
+    console.info(`[coin-sim] 시드 ${seed}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`);
+    useGameStore.setState({ status: 'ready', session, game: createGameState(session) });
   },
 
   /** /play를 떠날 때: 타이머를 멈추고 재생 중이면 일시정지. 진행 중인 불러오기는 버린다. 결과 화면이 쓰도록 판은 남긴다 */
@@ -192,7 +215,7 @@ export function useGameStatus(): LoadStatus {
   return useGameStore((s) => s.status);
 }
 
-export function useGameError(): string | null {
+export function useGameError(): LoadError | null {
   return useGameStore((s) => s.error);
 }
 
