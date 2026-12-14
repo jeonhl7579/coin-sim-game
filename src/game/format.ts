@@ -2,6 +2,8 @@
 // 반올림은 Intl 표시 반올림만 쓰고, 금액 내림은 money.ts에 맡긴다 (D-33).
 // ▲▼ 기호와 색은 붙이지 않는다. 등락은 방향을 따로 돌려주고 화면의 cs-delta가 기호를 붙인다 (디자인 시스템 PriceDelta)
 
+import { GAME_CLOCK } from '@/config/screen';
+import { CANDLES, SUBSTEPS } from '@/config/world';
 import { tickOf } from '@/engine/candles';
 import { MONEY } from '@/config/game';
 import { floorWon } from './money';
@@ -70,4 +72,62 @@ export function formatRate(ratio: number): { text: string; direction: Direction 
   const text = `${digits}%`;
   if (digits === RATE.format(0)) return { text, direction: 'flat' };
   return { text, direction: ratio > 0 ? 'up' : 'down' };
+}
+
+/** 수수료율 표시 (0.05%) */
+export function formatFeeRate(): string {
+  return `${QUANTITY.format(MONEY.feeRate * 100)}%`;
+}
+
+/**
+ * 손익 금액 (원): 절대값을 원 단위로 내린 글자와 방향. 빼기 부호는 붙이지 않고 ▲▼는 화면이 붙인다 (D-103).
+ * 보이는 값이 0이면 보합
+ */
+export function formatSignedWon(amount: number): { text: string; direction: Direction } {
+  const text = formatWon(Math.abs(amount));
+  if (text === WON.format(0)) return { text, direction: 'flat' };
+  return { text, direction: amount > 0 ? 'up' : 'down' };
+}
+
+// ── 게임 시각 (D-103) ─────────────────────────────────────
+// 시각은 "D+1 00:00부터 흐른 초"로 다룬다. 과거 구간은 음수다.
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** 세부 단계 하나 = 캔들(1시간) ÷ SUBSTEPS */
+const SUBSTEP_SECONDS = HOUR / SUBSTEPS;
+
+/** a ÷ b의 몫을 내림 (반올림 함수 없이, b > 0) */
+function divFloor(a: number, b: number): number {
+  return (a - (((a % b) + b) % b)) / b;
+}
+
+/** 캔들 칸 index(과거 0~99, 본게임 100~699)가 시작하는 시각 */
+export function candleOpenTime(index: number): number {
+  return GAME_CLOCK.startHour * HOUR + (index - CANDLES.history) * HOUR;
+}
+
+/** 그 틱의 세부 단계가 끝난 시각. 준비 상태(−1)는 본게임 시작 시각 (틱 0 = 시작 + 6분) */
+export function tickTime(tick: number): number {
+  return GAME_CLOCK.startHour * HOUR + (tick + 1) * SUBSTEP_SECONDS;
+}
+
+/** 날짜: 본게임 첫날이 D+1, 그 전날부터 D-1, D-2… */
+export function formatGameDay(seconds: number): string {
+  const day = divFloor(seconds, DAY);
+  return day >= 0 ? `D+${day + 1}` : `D${day}`;
+}
+
+/** 하루 안의 시각 (14:06) */
+export function formatTimeOfDay(seconds: number): string {
+  const inDay = seconds - divFloor(seconds, DAY) * DAY;
+  const hour = divFloor(inDay, HOUR);
+  const minute = divFloor(inDay - hour * HOUR, MINUTE);
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** 게임 시각 (D+3 14:06) */
+export function formatGameTime(seconds: number): string {
+  return `${formatGameDay(seconds)} ${formatTimeOfDay(seconds)}`;
 }

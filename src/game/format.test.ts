@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { formatPrice, formatQuantity, formatRate, formatWon, tickDecimals } from './format';
+import {
+  candleOpenTime,
+  formatGameDay,
+  formatFeeRate,
+  formatGameTime,
+  formatPrice,
+  formatQuantity,
+  formatRate,
+  formatSignedWon,
+  formatWon,
+  tickDecimals,
+  tickTime,
+} from './format';
 
 describe('숫자 표시 (SCREENS 1장, D-98 ③)', () => {
   it('원 금액: 정수로 내리고 천 단위 쉼표', () => {
@@ -44,4 +56,35 @@ describe('숫자 표시 (SCREENS 1장, D-98 ③)', () => {
     expect(formatRate(-0.0004)).toEqual({ text: '0.0%', direction: 'flat' });
     expect(formatRate(0.0005).direction).toBe('up');
   });
+});
+
+describe('손익 금액 (D-103)', () => {
+  it('빼기 부호 없이 절대값을 내리고 방향을 따로', () => {
+    expect(formatSignedWon(54_500.9)).toEqual({ text: '54,500', direction: 'up' });
+    expect(formatSignedWon(-307_200.4)).toEqual({ text: '307,200', direction: 'down' });
+    expect(formatSignedWon(0.4)).toEqual({ text: '0', direction: 'flat' });
+  });
+});
+
+describe('게임 시각 (D-103)', () => {
+  it('본게임은 D+1 09:00에 시작, 세부 단계마다 6분', () => {
+    expect(formatGameTime(tickTime(-1))).toBe('D+1 09:00');
+    expect(formatGameTime(tickTime(0))).toBe('D+1 09:06');
+    expect(formatGameTime(tickTime(9))).toBe('D+1 10:00');
+    // 15시간 뒤 자정을 넘는다
+    expect(formatGameTime(tickTime(149))).toBe('D+2 00:00');
+    expect(formatGameTime(tickTime(5999))).toBe('D+26 09:00');
+  });
+
+  it('캔들 시작 시각: 본게임 첫 캔들 D+1 09:00, 과거 구간은 D-1부터 거꾸로', () => {
+    expect(formatGameTime(candleOpenTime(100))).toBe('D+1 09:00');
+    expect(formatGameTime(candleOpenTime(99))).toBe('D+1 08:00');
+    expect(formatGameTime(candleOpenTime(90))).toBe('D-1 23:00');
+    expect(formatGameTime(candleOpenTime(0))).toBe('D-4 05:00');
+    expect(formatGameDay(candleOpenTime(699))).toBe('D+26');
+  });
+});
+
+it('수수료율 표시', () => {
+  expect(formatFeeRate()).toBe('0.05%');
 });

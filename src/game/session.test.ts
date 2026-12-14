@@ -5,18 +5,30 @@ import { MONEY, PRICE_CHANGE } from '@/config/game';
 import { CANDLES, SUBSTEPS } from '@/config/world';
 import type { StatsFile } from '@/engine/statsSchema';
 import { pause, play } from './clock';
+import { feeOf, floorWon } from './money';
 import { tiedCash } from './portfolio';
 import {
   applyOrder,
+  candleProgress,
+  candlesUpTo,
+  candleUpdates,
   createGameState,
   createSession,
+  holdingSummary,
   isValidSeed,
+  lastClosedCandle,
   marketView,
+  orderCapacity,
+  parsePriceTick,
+  parseSeed,
   priceAt,
   priceChange,
+  previewOrder,
+  ratioValue,
   SEED_MAX,
   stepGame,
   totalAssetOf,
+  totalReturnOf,
   type GameState,
   type OrderAction,
 } from './session';
@@ -59,6 +71,62 @@ describe('판 만들기 (P-2)', () => {
     expect(state.trade.cash).toBe(MONEY.startCash);
     expect(state.trade.holdings).toHaveLength(session.world.coins.length);
     expect(totalAssetOf(session, state)).toBe(MONEY.startCash);
+    expect(totalReturnOf(session, state)).toBe(0);
+  });
+});
+
+describe('주소 매개변수 (?seed=, ?tick=1)', () => {
+  it('?seed=는 10진수 정수이고 범위 안일 때만 (D-100, D-101)', () => {
+    expect(parseSeed('0')).toBe(0);
+    expect(parseSeed('4294967295')).toBe(SEED_MAX);
+    for (const bad of [
+      null,
+      '',
+      'abc',
+      '-1',
+      '1.5',
+      '1e3',
+      '0x10',
+      ' 7',
+      '4294967296',
+      '99999999999',
+    ]) {
+      expect(parseSeed(bad)).toBeNull();
+    }
+  });
+
+  it("?tick=1이면 호가 모드, 아니면 기본 모드 ('none')", () => {
+    expect(parsePriceTick('1')).toBe('tick');
+    expect(parsePriceTick(null)).toBe('none');
+    expect(parsePriceTick('0')).toBe('none');
+  });
+});
+
+describe('차트 캔들 (D-28)', () => {
+  const coin = 2;
+  const world = session.world.candles[coin]!;
+
+  it('준비 상태는 과거 구간만, 그 뒤는 끝난 캔들 + 진행 중인 캔들', () => {
+    expect(candlesUpTo(session, coin, -1)).toEqual(world.slice(0, CANDLES.history));
+    const at = candlesUpTo(session, coin, 23);
+    expect(at).toHaveLength(CANDLES.history + 3);
+    expect(at.slice(0, CANDLES.history + 2)).toEqual(world.slice(0, CANDLES.history + 2));
+    const partial = at.at(-1)!;
+    expect(partial.open).toBe(world[CANDLES.history + 2]!.open);
+    expect(partial.close).toBe(world[CANDLES.history + 2]!.substeps[3]);
+    expect(candlesUpTo(session, coin, TICKS - 1)).toEqual(world);
+  });
+
+  it('바뀐 캔들: 한 틱이면 진행 중인 캔들 하나, 캔들을 넘어가면 지나간 캔들을 완성된 모양으로', () => {
+    expect(candleUpdates(session, coin, 5, 5)).toEqual([]);
+    expect(candleUpdates(session, coin, -1, 0)).toEqual([
+      { index: CANDLES.history, candle: session.feed.candle(coin, 0) },
+    ]);
+    const jump = candleUpdates(session, coin, 7, 31);
+    expect(jump.map((u) => u.index)).toEqual([100, 101, 102, 103]);
+    expect(jump[0]!.candle).toEqual(world[100]);
+    expect(jump[2]!.candle).toEqual(world[102]);
+    expect(jump[3]!.candle.close).toBe(world[103]!.substeps[1]);
   });
 });
 
@@ -262,5 +330,94 @@ describe('불변식 (fast-check, 판 전체)', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('화면용 (S-04, D-103)', () => {
+  it('진행: 준비 상태 0/600, 틱 0~9는 1번째 캔들, 마지막 틱은 600', () => {
+    expect(candleProgress(-1)).toEqual({ current: 0, total: 600 });
+    expect(candleProgress(0).current).toBe(1);
+    expect(candleProgress(9).current).toBe(1);
+    expect(candleProgress(10).current).toBe(2);
+    expect(candleProgress(TICKS - 1).current).toBe(600);
+  });
+
+  it('마지막으로 끝난 캔들과 방향 (종가 vs 시가)', () => {
+    const candles = session.world.candles[0]!;
+    expect(lastClosedCandle(session, 0, 8)).toBeNull();
+    const first = lastClosedCandle(session, 0, 9)!;
+    expect(first.index).toBe(CANDLES.history);
+    const c = candles[CANDLES.history]!;
+    expect(first.direction).toBe(c.close > c.open ? 'up' : c.close < c.open ? 'down' : 'flat');
+    expect(lastClosedCandle(session, 0, 15)!.index).toBe(CANDLES.history);
+    expect(lastClosedCandle(session, 0, 19)!.index).toBe(CANDLES.history + 1);
+  });
+
+  it('주문 미리보기: 상태를 바꾸지 않고 금액·수수료와 거부 이유', () => {
+    const state = createGameState(session);
+    const ok = previewOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 1_000_000 });
+    expect(ok.ok).toBe(true);
+    expect(ok.amount).toBeLessThanOrEqual(1_000_000);
+    expect(ok.fee).toBe(feeOf(ok.amount));
+    expect(state.trade.cash).toBe(MONEY.startCash);
+    const tooMuch = previewOrder(session, state, {
+      type: 'marketBuy',
+      coinId: 0,
+      amount: 20_000_000,
+    });
+    expect(tooMuch).toMatchObject({ ok: false, reason: 'insufficientCash' });
+    expect(tooMuch.reasonValue).toBe(
+      ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 1),
+    );
+    expect(tooMuch.amount).toBeGreaterThan(MONEY.startCash);
+    const small = previewOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 100 });
+    expect(small).toMatchObject({ ok: false, reason: 'belowMinimum', reasonValue: 5_000 });
+    const empty = previewOrder(session, state, { type: 'marketSell', coinId: 0, quantity: 0 });
+    expect(empty).toMatchObject({ ok: false, reason: 'invalidInput', amount: 0, fee: 0 });
+    const price = priceAt(session, 0, -1) * 0.9;
+    const limit = previewOrder(session, state, {
+      type: 'limit',
+      coinId: 0,
+      side: 'buy',
+      price,
+      quantity: 1_000_000 / price,
+    });
+    expect(limit.ok).toBe(true);
+    expect(limit.amount).toBeGreaterThan(999_000);
+  });
+
+  it('비율 버튼과 주문 가능', () => {
+    let state = createGameState(session);
+    expect(orderCapacity(state, 0, 'buy')).toBe(MONEY.startCash);
+    const all = ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 1);
+    expect(all + feeOf(all)).toBeLessThanOrEqual(MONEY.startCash);
+    expect(ratioValue(state, { coinId: 0, side: 'buy', type: 'market', price: 0 }, 0.25)).toBe(
+      floorWon(all * 0.25),
+    );
+    state = order(state, { type: 'marketBuy', coinId: 1, amount: 1_000_000 });
+    const held = state.trade.holdings[1]!.quantity;
+    expect(orderCapacity(state, 1, 'sell')).toBe(held);
+    expect(ratioValue(state, { coinId: 1, side: 'sell', type: 'market', price: 0 }, 1)).toBe(held);
+    const half = ratioValue(state, { coinId: 1, side: 'sell', type: 'limit', price: 1 }, 0.5);
+    expect(half).toBeLessThanOrEqual(held / 2);
+    const p = priceAt(session, 2, -1);
+    const q = ratioValue(state, { coinId: 2, side: 'buy', type: 'limit', price: p }, 1);
+    expect(
+      applyOrder(session, state, { type: 'limit', coinId: 2, side: 'buy', price: p, quantity: q })
+        .result.ok,
+    ).toBe(true);
+  });
+
+  it('보유 한 줄: 평균가·평가금액·손익, 보유하지 않으면 null', () => {
+    let state = createGameState(session);
+    expect(holdingSummary(session, state, 3)).toBeNull();
+    state = order(state, { type: 'marketBuy', coinId: 3, amount: 1_000_000 });
+    const row = holdingSummary(session, state, 3)!;
+    const price = priceAt(session, 3, -1);
+    // 체결 금액을 올림하므로 평균가는 현재가보다 아주 조금 높을 수 있다
+    expect(row.average / price).toBeCloseTo(1, 6);
+    expect(row.average).toBeGreaterThanOrEqual(price);
+    expect(row.value).toBeCloseTo(row.quantity * price, 6);
+    expect(row.pnl).toBeCloseTo(row.value - state.trade.holdings[3]!.cost, 6);
   });
 });

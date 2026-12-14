@@ -1,0 +1,15 @@
+/* 문서 바탕. 디자인 사본이 아니라 이 저장소의 파일이다. 값은 tokens.css 변수만 쓴다 */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  /* 한국어는 어절 단위로 줄을 바꾼다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

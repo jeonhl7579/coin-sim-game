@@ -1,0 +1,129 @@
+import type { Speed } from '@/config/game';
+import {
+  useClockPhase,
+  useGameActions,
+  useGameTimeText,
+  useProgress,
+  useSpeed,
+  useTotalAssetText,
+  useTotalReturn,
+} from '@/store/gameStore';
+import styles from './TopBar.module.css';
+
+// S-04 상단바 (TopBar): 로고, 게임 시각, 진행 막대, 재생 조작, 총자산.
+// 준비 상태는 재생 조작 자리에 주 동작 [▶ 재생]과 안내를 둔다. [그만두기]는 S-04b와 함께 6단계에 (D-103).
+const SPEEDS: readonly Speed[] = [1, 2, 3];
+
+export function TopBar() {
+  const phase = useClockPhase();
+  const { play, pause, setSpeed } = useGameActions();
+  const speed = useSpeed();
+  const time = useGameTimeText();
+  const progress = useProgress();
+  const ready = phase === 'ready';
+
+  return (
+    <header className="cs-topbar">
+      <span className="heading">COIN SIM</span>
+      <span className="cs-topbar__group">
+        <span className="num">{time}</span>
+        {phase === 'paused' && <span className="cs-chip label">일시정지됨</span>}
+      </span>
+      {ready ? (
+        <span className={styles.ready}>
+          <button type="button" className="cs-btn cs-btn--primary body-strong" onClick={play}>
+            ▶ 재생
+          </button>
+          <span className={`body ${styles.sub}`}>
+            준비 중이에요. 과거 차트를 보고 첫 매수를 한 뒤 [재생]을 눌러 주세요.
+          </span>
+        </span>
+      ) : (
+        <>
+          <span className="cs-progress">
+            <span
+              className="cs-progress__track"
+              role="progressbar"
+              aria-label="진행"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.current}
+            >
+              <span
+                className={`cs-progress__fill ${styles.fill}`}
+                style={{ width: `${(progress.current / progress.total) * 100}%` }}
+              />
+            </span>
+            <span className={`label num ${styles.sub}`}>
+              {progress.current}/{progress.total}
+            </span>
+          </span>
+          <span className="cs-topbar__group">
+            <span className="cs-seg" role="group" aria-label="재생 조작">
+              <button
+                type="button"
+                className="body"
+                aria-pressed={phase === 'paused'}
+                disabled={phase === 'ended'}
+                onClick={pause}
+              >
+                ⏸<span className="cs-hidden">일시정지</span>
+              </button>
+              <button
+                type="button"
+                className="body"
+                aria-pressed={phase === 'playing'}
+                disabled={phase === 'ended'}
+                onClick={play}
+              >
+                ▶<span className="cs-hidden">재생</span>
+              </button>
+            </span>
+            <SpeedButtons speed={speed} onChange={setSpeed} disabled={phase === 'ended'} />
+          </span>
+          <span className="cs-topbar__spacer" />
+        </>
+      )}
+      <TotalAsset />
+    </header>
+  );
+}
+
+function SpeedButtons({
+  speed,
+  onChange,
+  disabled,
+}: {
+  speed: Speed;
+  onChange: (speed: Speed) => void;
+  disabled: boolean;
+}) {
+  return (
+    <span className="cs-seg" role="group" aria-label="배속">
+      {SPEEDS.map((s) => (
+        <button
+          key={s}
+          type="button"
+          className="body num"
+          aria-pressed={speed === s}
+          disabled={disabled}
+          onClick={() => onChange(s)}
+        >
+          {s}x
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function TotalAsset() {
+  const total = useTotalAssetText();
+  const change = useTotalReturn();
+  return (
+    <span className="cs-topbar__group">
+      <span className={`label ${styles.sub}`}>총자산</span>
+      <span className="num-lg">{total}</span>
+      <span className={`cs-delta cs-delta--${change.direction} num`}>{change.text}</span>
+    </span>
+  );
+}

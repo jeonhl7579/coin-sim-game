@@ -1,0 +1,20 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.name {
+  margin: 0;
+}
+.sub {
+  margin: 0;
+  color: var(--ink-sub);
+}
+.price {
+  margin-left: auto;
+}

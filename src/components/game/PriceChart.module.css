@@ -1,0 +1,30 @@
+.wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.chart {
+  position: absolute;
+  inset: 0;
+}
+/* 준비 상태의 "재생 시작 지점" (화면 시안): 과거 구간과 본게임의 경계 세로선 */
+.start {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: var(--size-border) dashed var(--line-strong);
+  pointer-events: none;
+  /* 차트 캔버스 위에 */
+  z-index: 1;
+}
+.startLabel {
+  position: absolute;
+  /* 가격 선 라벨은 캔들 영역(위 75%)에만 생기므로 겹치지 않게 아래(거래량 영역, 시간 축 위)에 둔다.
+     선의 오른쪽은 가격 축이라 왼쪽에 둔다 */
+  bottom: var(--space-7);
+  right: 0;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  color: var(--ink-sub);
+  white-space: nowrap;
+}
