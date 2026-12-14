@@ -428,24 +428,32 @@ export function useOrderRows(): { id: number; coinId: number; what: string; deta
   );
 }
 
-/** 체결 내역 (판에서 일어난 순서). 체결이 없으면 같은 배열 */
-export function useFills(): readonly Fill[] {
-  return useGameStore((s) => s.game?.trade.fills ?? NO_FILLS);
-}
-const NO_FILLS: readonly Fill[] = [];
-
 /** 체결 알림 글자 (토스트): 매수 체결 / ARK 0.05개 · 2,410,500 (체결 금액, 수수료 제외) */
-export function useFillMessages(): { title: string; body: string }[] {
-  const fills = useFills();
-  const coins = useCoins();
-  return useMemo(
-    () =>
-      fills.map((f) => ({
-        title: f.side === 'buy' ? '매수 체결' : '매도 체결',
-        body: `${coins[f.coinId]?.ticker ?? ''} ${formatQuantity(f.quantity)}개 · ${formatWon(f.amount)}`,
-      })),
-    [fills, coins],
-  );
+export interface FillMessage {
+  title: string;
+  body: string;
+}
+
+function fillMessage(fill: Fill, coins: readonly CoinSpec[]): FillMessage {
+  return {
+    title: fill.side === 'buy' ? '매수 체결' : '매도 체결',
+    body: `${coins[fill.coinId]?.ticker ?? ''} ${formatQuantity(fill.quantity)}개 · ${formatWon(fill.amount)}`,
+  };
+}
+
+/**
+ * 새 체결이 생기면 그 알림 글자를 받는다 (체결 토스트, PT-25). 시장가 즉시 체결과 지정가 체결 모두.
+ * 같은 판 안에서만 부른다. 돌려준 함수로 해제
+ */
+export function subscribeFills(listener: (messages: FillMessage[]) => void): () => void {
+  return useGameStore.subscribe((s, prev) => {
+    const fills = s.game?.trade.fills;
+    const before = prev.game?.trade.fills;
+    if (!s.session || s.session !== prev.session || !fills || !before) return;
+    if (fills.length > before.length) {
+      listener(fills.slice(before.length).map((f) => fillMessage(f, s.session!.world.coins)));
+    }
+  });
 }
 
 /** 주문 가능 표시: 매수는 쓸 수 있는 현금(원), 매도는 주문 가능 수량 */

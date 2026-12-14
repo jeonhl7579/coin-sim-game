@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { GameScreen } from '@/components/game/GameScreen';
 import { LoadingScreen } from '@/components/game/LoadingScreen';
 import { useClockPhase, useGameActions } from '@/store/gameStore';
@@ -10,6 +10,7 @@ import styles from './PlayPage.module.css';
 // - S-03 로딩이 끝나면(카드 공개 + 멈춤) 시장 진입: 바닥이 bg-lobby → bg로 바뀌고 S-04가 페이드 인
 // - 탭을 옮기거나 창을 최소화하면 자동 일시정지. 돌아와도 자동으로 재개하지 않는다 (PROCESS 3장, FR-11)
 // - 재생·일시정지 중 새로고침·창 닫기는 브라우저 경고 (PROCESS 3장, D-101)
+// - 판이 끝나면 임시 결과 /result/latest로 (D-98 ⑤. 결과 화면 S-05는 7단계)
 export function PlayPage() {
   const [params, setParams] = useSearchParams();
   const seed = params.get('seed');
@@ -57,6 +58,12 @@ export function PlayPage() {
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [pause]);
+
+  // 마지막 캔들이 끝나면(정산까지 끝남) 임시 결과로. 뒤로 가기로 끝난 판에 돌아오지 않게 replace (PROCESS 3장)
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (phase === 'ended') void navigate('/result/latest', { replace: true });
+  }, [phase, navigate]);
 
   const guard = phase === 'playing' || phase === 'paused';
   useEffect(() => {

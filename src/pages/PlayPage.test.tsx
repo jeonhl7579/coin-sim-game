@@ -6,6 +6,7 @@ import fixture from '@tests/fixtures/stats.small.json';
 import { loadGameStatsMock } from '@tests/statsMock';
 import type { StatsFile } from '@/engine/statsSchema';
 import { PlayPage } from '@/pages/PlayPage';
+import { ResultPage } from '@/pages/ResultPage';
 import { useClockPhase, useGameActions, type GameActions } from '@/store/gameStore';
 
 const loadGameStats = loadGameStatsMock;
@@ -13,9 +14,13 @@ let actions: GameActions;
 let router: ReturnType<typeof createMemoryRouter>;
 
 function renderPlay(url = '/play?seed=7') {
-  router = createMemoryRouter([{ path: '/play', element: <PlayPage /> }], {
-    initialEntries: [url],
-  });
+  router = createMemoryRouter(
+    [
+      { path: '/play', element: <PlayPage /> },
+      { path: '/result/:recordId', element: <ResultPage /> },
+    ],
+    { initialEntries: [url] },
+  );
   render(<RouterProvider router={router} />);
 }
 
@@ -49,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   setVisibility('visible');
   document.documentElement.style.cssText = '';
   vi.useRealTimers();
@@ -130,5 +136,40 @@ describe('S-03 로딩', () => {
     expect(console.info).toHaveBeenLastCalledWith(
       expect.stringMatching(/^\[coin-sim] 시드 \d+ \(호가 모드\)$/),
     );
+  });
+});
+
+describe('판 끝 (D-98 ⑤)', () => {
+  it('마지막 캔들이 끝나면 임시 결과 /result/latest로 바꿔 이동한다 (총자산·수익률)', async () => {
+    // 프레임 콜백을 직접 부른다: 큰 시각을 한 번 넘기면 밀린 틱을 모두 처리해 판이 끝난다 (D-100)
+    let frame: FrameRequestCallback | null = null;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frame = cb;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {
+      frame = null;
+    });
+    await renderEntered();
+    run(() => actions.play());
+    run(() => frame?.(0));
+    run(() => frame?.(10_000_000));
+    await screen.findByRole('heading', { name: '판이 끝났어요' });
+    expect(router.state.location.pathname).toBe('/result/latest');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByText('최종 총자산')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '다시 하기' })).toHaveAttribute('href', '/play');
+  });
+});
+
+describe('임시 결과', () => {
+  it('끝난 판이 없으면 [메인]만', () => {
+    router = createMemoryRouter([{ path: '/result/:recordId', element: <ResultPage /> }], {
+      initialEntries: ['/result/latest'],
+    });
+    render(<RouterProvider router={router} />);
+    expect(screen.getByRole('heading', { name: '보여 줄 결과가 없어요' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '다시 하기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '메인' })).toHaveAttribute('href', '/');
   });
 });

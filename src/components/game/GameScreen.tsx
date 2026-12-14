@@ -1,12 +1,14 @@
 import { useSelectedCoin } from '@/store/gameStore';
+import { HoldingsPanel, NewsPanel, PendingOrdersPanel } from './BottomRow';
 import { CoinHeader } from './CoinHeader';
 import { CoinStrip } from './CoinStrip';
+import { FillToasts } from './FillToasts';
 import { OrderPanel } from './OrderPanel';
 import { PriceChart } from './PriceChart';
 import { TopBar } from './TopBar';
 import styles from './GameScreen.module.css';
 
-// S-04 게임 (가로 티커형, 섞인 화면). 아래 줄은 5.5c에서 채운다
+// S-04 게임 (가로 티커형, 섞인 화면)
 export function GameScreen() {
   const coinId = useSelectedCoin();
   return (
@@ -23,11 +25,12 @@ export function GameScreen() {
           <OrderPanel key={coinId} coinId={coinId} />
         </div>
         <div className={styles.bottom}>
-          <section className={styles.panel} aria-label="보유 현황" />
-          <section className={styles.panel} aria-label="대기 중인 지정가" />
-          <section className={styles.panel} aria-label="뉴스" />
+          <HoldingsPanel />
+          <PendingOrdersPanel />
+          <NewsPanel />
         </div>
       </div>
+      <FillToasts />
     </div>
   );
 }

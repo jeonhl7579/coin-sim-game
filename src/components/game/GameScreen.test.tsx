@@ -34,8 +34,9 @@ describe('S-04 상단바', () => {
     expect(screen.getByRole('button', { name: '▶ 재생' })).toBeInTheDocument();
     expect(screen.getByText(/준비 중이에요/)).toBeInTheDocument();
     expect(screen.getByText('D+1 09:00')).toBeInTheDocument();
-    expect(screen.getByText('10,000,000')).toBeInTheDocument();
-    expect(screen.getByText('0.0%')).toHaveClass('cs-delta--flat');
+    const topBar = within(screen.getByRole('banner'));
+    expect(topBar.getByText('10,000,000')).toBeInTheDocument();
+    expect(topBar.getByText('0.0%')).toHaveClass('cs-delta--flat');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
