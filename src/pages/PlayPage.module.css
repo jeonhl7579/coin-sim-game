@@ -1,0 +1,28 @@
+/* /play 바탕: 입구(S-03)는 bg-lobby, 시장 진입 뒤(S-04)는 bg. 바뀔 때 함께 페이드 (디자인 시스템 "시장 진입").
+   높이를 화면에 맞춰 S-04 차트가 남는 높이를 채우게 하고, 넘치면 이 안에서 스크롤한다 */
+.play {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  transition: background-color var(--duration-slow) var(--easing-in-out);
+}
+.play > * {
+  flex: 1;
+  min-height: 0;
+}
+.lobby {
+  background: var(--bg-lobby);
+}
+.market {
+  background: var(--bg);
+}
+.enter {
+  animation: enter var(--duration-slow) var(--easing-in-out);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,53 @@
+/* S-02 메인 배치 (기본 구역, 디자인 시스템 S-02 명세): 가운데 한 열 */
+.screen {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--space-7) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-lobby);
+}
+.column {
+  width: var(--size-column);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: center;
+  text-align: center;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.link {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+}
+.divider {
+  width: 100%;
+}
+.text {
+  margin: 0;
+}
+.sub {
+  margin: 0;
+  color: var(--ink-sub);
+}
+.notice {
+  margin: 0;
+  color: var(--ink-sub);
+  text-align: center;
+}

@@ -1,0 +1,29 @@
+/*
+ * Pretendard v1.3.9 (SIL Open Font License 1.1, public/fonts/Pretendard-LICENSE.txt).
+ * 직접 호스팅 (D-98 ⑥). 상용 한글 2,350자 부분 파일, 쓰는 굵기 4개만 (D-102).
+ * 디자인 사본(tokens.css, components.css)이 아니라 이 저장소의 파일이다.
+ */
+@font-face {
+  font-family: Pretendard;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Pretendard-Regular.subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: Pretendard;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Pretendard-Medium.subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: Pretendard;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Pretendard-SemiBold.subset.woff2') format('woff2');
+}
+@font-face {
+  font-family: Pretendard;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Pretendard-Bold.subset.woff2') format('woff2');
+}

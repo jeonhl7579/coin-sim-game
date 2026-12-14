@@ -44,11 +44,13 @@ npm run format:check   # Prettier 검사 (CI)
 src/main.tsx, src/router.tsx   진입점, createBrowserRouter와 루트 errorElement
 src/config/          템포·수수료·등급·이벤트 설정값 (engine·game이 함께 import)
 src/engine/          통계 + 시드 → GameWorld 생성, feed, loadStats(). 순수 TS
-src/game/            시계, 주문, 포트폴리오, 이벤트 판정, 결과, 기록 형식(records.ts). 순수 TS
+src/game/            시계, 판(session.ts: 통계·세계 생성 감싸기, 틱 처리), 주문, 포트폴리오, 숫자 표시(format.ts), 이벤트 판정, 결과, 기록 형식(records.ts). 순수 TS
 src/store/           Zustand gameStore 하나(game을 React에 연결, 타이머), recordsStorage.ts(localStorage)
 src/components/      화면별 폴더(game/, result/, records/) + common/. 그리기와 입력
 src/pages/           라우트당 1개(MainPage, PlayPage, ResultPage, RecordsPage). loader, useBlocker
-src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(components.css). 디자인 문서의 사본이라 직접 고치지 않는다 (D-94)
+src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(components.css)은 디자인 문서의 사본이라 직접 고치지 않는다 (D-94).
+                     글꼴 선언(fonts.css)과 공용 기본 스타일(base.css)은 사본이 아니다. 화면 배치는 컴포넌트·페이지 옆 CSS Modules(*.module.css)
+public/fonts/        Pretendard 부분 글꼴(woff2)과 OFL 라이선스
 data/stats/          게임용 통계 JSON (데이터 저장소가 만듦)
 docs/realism/        현실감 검증 리포트 사본 (데이터 저장소 npm run report:copy). 손으로 고치지 않는다. 게임 README에서 링크
 scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다

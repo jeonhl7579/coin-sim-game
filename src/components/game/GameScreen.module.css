@@ -1,0 +1,46 @@
+/* S-04 게임 배치 (섞인 화면, 디자인 시스템 S-04 명세): 상단바 / 코인 카드 줄 / 차트 + 주문 패널 / 아래 줄 */
+.screen {
+  box-sizing: border-box;
+  /* 1280px 미만이면 가로 스크롤 (PROCESS 3장) */
+  min-width: var(--size-viewport-min);
+  /* 화면이 낮아 주문 패널이 다 들어가지 않으면 화면이 늘어나고 PlayPage가 세로로 스크롤한다 (1280×720) */
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.body {
+  flex: 1;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.middle {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-order-panel);
+  gap: var(--space-3);
+}
+/* 주문 패널은 내용보다 줄어들지 않는다. 줄어들면 버튼 아래 이유·안내 줄이 아래 줄에 가려진다 (D-106) */
+.middle > :global(.cs-order) {
+  min-height: auto;
+}
+.bottom {
+  height: var(--size-bottom-row);
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--space-3);
+}
+/* 표면 (패널) */
+.panel {
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--surface);
+  border: var(--size-border) solid var(--line);
+  border-radius: var(--radius-md);
+}

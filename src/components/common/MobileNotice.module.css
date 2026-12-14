@@ -1,0 +1,51 @@
+/* S-01 모바일 안내 배치 (기본 구역, 디자인 시스템 S-01 명세) */
+.screen {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--space-7) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-6);
+  background: var(--bg-lobby);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.text {
+  margin: 0;
+}
+.sub {
+  margin: 0;
+  color: var(--ink-sub);
+}
+.status {
+  margin: 0;
+  text-align: center;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--size-control);
+  padding: 0 var(--space-3);
+  background: transparent;
+  color: var(--ink);
+  border: var(--size-border) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.input:focus-visible {
+  outline: var(--size-border-strong) solid var(--focus);
+  outline-offset: var(--size-border-strong);
+}

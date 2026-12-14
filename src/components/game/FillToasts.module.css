@@ -1,0 +1,24 @@
+/* 체결 토스트 자리: 화면 위쪽 가운데, 코인 카드 줄 위에 뜬다 (D-106, PT-25).
+   새 토스트가 맨 위에 오고 오래된 것은 아래로 밀린다. 여러 개면 차트 머리까지 잠깐 덮는다 */
+.stack {
+  position: fixed;
+  top: calc(var(--size-topbar) + var(--space-5));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+  z-index: 2;
+}
+/* 게임 바탕(어두운 남색)과 구분되도록 강조색 바탕에 버튼 글자색 (D-107, PT-25).
+   .cs-toast의 바탕·여백을 이기도록 두 클래스로 고른다 */
+.toast:global(.cs-toast) {
+  padding-left: var(--space-5);
+  padding-right: var(--space-5);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.toast :global(.cs-toast__mark) {
+  color: var(--on-accent);
+}
