@@ -74,6 +74,8 @@ interface GameStoreState {
   game: GameState | null;
   /** 선택한 코인 (차트·주문 패널) */
   selectedCoin: number;
+  /** 이번 판에서 바로 체결되는 지정가를 넣어 봤는지. 넣고 나면 "바로 체결돼요" 안내를 그 판에서 다시 보이지 않는다 (D-106) */
+  instantLimitPlaced: boolean;
 }
 
 const initialState: GameStoreState = {
@@ -82,6 +84,7 @@ const initialState: GameStoreState = {
   session: null,
   game: null,
   selectedCoin: 0,
+  instantLimitPlaced: false,
 };
 
 const useGameStore = create<GameStoreState>()(() => initialState);
@@ -210,7 +213,12 @@ const actions = {
     const { session, game } = useGameStore.getState();
     if (!session || !game) return { ok: false, reason: { code: 'gameEnded' } };
     const { state, result } = applyOrder(session, game, action);
-    if (state !== game) useGameStore.setState({ game: state });
+    const instantLimit = action.type === 'limit' && result.ok && result.fill !== null;
+    if (state !== game) {
+      useGameStore.setState(
+        instantLimit ? { game: state, instantLimitPlaced: true } : { game: state },
+      );
+    }
     return result;
   },
 
@@ -483,6 +491,8 @@ export function useOrderPreview(action: OrderAction | null): {
   reasonValue: string;
   amount: string;
   fee: string;
+  /** 바로 체결되는 지정가의 체결 가격 글자. 이번 판에서 이미 한 번 넣었으면 null (D-106) */
+  instantPrice: string | null;
 } | null {
   return useGameStore(
     useShallow((s) => {
@@ -502,6 +512,8 @@ export function useOrderPreview(action: OrderAction | null): {
               : formatQuantity(p.reasonValue),
         amount: p.amount > 0 ? formatWon(p.amount) : '—',
         fee: p.amount > 0 ? formatWon(p.fee) : '—',
+        instantPrice:
+          p.instantPrice === null || s.instantLimitPlaced ? null : formatPrice(p.instantPrice),
       };
     }),
   );

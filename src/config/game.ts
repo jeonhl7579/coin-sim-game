@@ -25,7 +25,7 @@ export type Speed = 1 | 2 | 3;
 /**
  * 템포 (OVERVIEW 2장 "게임 규칙")
  * - speeds: 고를 수 있는 배속 (확정)
- * - candleMs: 배속별 캔들 하나의 실제 시간 (ms). 1배속 3초 → 600캔들 30분 [테스트 후 결정] PT-01·02
+ * - candleMs: 배속별 캔들 하나의 실제 시간 (ms). 1배속 3초 → 600캔들 30분. 플레이테스트로 확정 (PT-01·02)
  *   세부 단계 하나는 candleMs ÷ SUBSTEPS (config/world.ts, PT-03)
  * 프레임이 늦게 와서 밀린 시간은 틱을 모두 처리한다 (D-100)
  */

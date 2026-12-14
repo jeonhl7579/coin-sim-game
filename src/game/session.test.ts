@@ -384,6 +384,39 @@ describe('화면용 (S-04, D-103)', () => {
     });
     expect(limit.ok).toBe(true);
     expect(limit.amount).toBeGreaterThan(999_000);
+    expect(limit.instantPrice).toBeNull();
+  });
+
+  it('지금 가격보다 불리한 지정가는 바로 체결 가격과 실제 체결 금액을 미리 보인다 (D-106)', () => {
+    let state = createGameState(session);
+    const current = priceAt(session, 0, -1);
+    const quantity = 1_000_000 / current;
+    const buy = previewOrder(session, state, {
+      type: 'limit',
+      coinId: 0,
+      side: 'buy',
+      price: current * 1.05,
+      quantity,
+    });
+    expect(buy.instantPrice).toBe(current);
+    // 지정가가 아니라 지금 가격으로 체결된 금액
+    expect(buy.amount).toBeLessThanOrEqual(1_000_000 + 1);
+    expect(buy.fee).toBe(feeOf(buy.amount));
+    // 시장가는 해당 없음
+    expect(
+      previewOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 1_000_000 })
+        .instantPrice,
+    ).toBeNull();
+    state = order(state, { type: 'marketBuy', coinId: 0, amount: 1_000_000 });
+    const held = state.trade.holdings[0]!.quantity;
+    const sell = previewOrder(session, state, {
+      type: 'limit',
+      coinId: 0,
+      side: 'sell',
+      price: current * 0.95,
+      quantity: held,
+    });
+    expect(sell.instantPrice).toBe(current);
   });
 
   it('비율 버튼과 주문 가능', () => {

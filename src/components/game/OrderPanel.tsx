@@ -212,6 +212,12 @@ export function OrderPanel({ coinId }: { coinId: number }) {
           {ticker} {side === 'buy' ? '매수' : '매도'}
         </button>
         {reason && <p className="cs-reason label">{reason}</p>}
+        {/* 바로 체결되는 지정가: 넣기 전에 알린다. 한 판에서 처음 한 번만 (D-106) */}
+        {!reason && preview?.instantPrice && (
+          <p className="cs-reason label">
+            지금 가격이 더 유리해서 바로 {preview.instantPrice}에 체결돼요.
+          </p>
+        )}
       </div>
     </section>
   );
