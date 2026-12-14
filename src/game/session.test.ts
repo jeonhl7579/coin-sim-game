@@ -1,0 +1,266 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import fixture from '@tests/fixtures/stats.small.json';
+import { MONEY, PRICE_CHANGE } from '@/config/game';
+import { CANDLES, SUBSTEPS } from '@/config/world';
+import type { StatsFile } from '@/engine/statsSchema';
+import { pause, play } from './clock';
+import { tiedCash } from './portfolio';
+import {
+  applyOrder,
+  createGameState,
+  createSession,
+  isValidSeed,
+  marketView,
+  priceAt,
+  priceChange,
+  SEED_MAX,
+  stepGame,
+  totalAssetOf,
+  type GameState,
+  type OrderAction,
+} from './session';
+
+const stats: StatsFile = fixture;
+const SEED = 20_261_214;
+const session = createSession(stats, SEED, 'none');
+const TICKS = CANDLES.game * SUBSTEPS;
+/** 1배속 세부 단계 하나 (ms) */
+const STEP = 300;
+
+function started(): GameState {
+  const state = createGameState(session);
+  return { ...state, clock: play(state.clock) };
+}
+
+function order(state: GameState, action: OrderAction): GameState {
+  const { state: next, result } = applyOrder(session, state, action);
+  if (!result.ok) throw new Error(`거부됨: ${JSON.stringify(result.reason)}`);
+  return next;
+}
+
+describe('판 만들기 (P-2)', () => {
+  it('시드는 32비트 부호 없는 정수만 받는다 (?seed=, D-100)', () => {
+    expect([0, 1, SEED_MAX].every(isValidSeed)).toBe(true);
+    expect([-1, 1.5, SEED_MAX + 1, Number.NaN].some(isValidSeed)).toBe(false);
+    expect(() => createSession(stats, -1, 'none')).toThrow(RangeError);
+  });
+
+  it('같은 시드와 호가 모드면 같은 세계, 호가 모드는 세계에 남는다', () => {
+    expect(createSession(stats, SEED, 'none').world).toEqual(session.world);
+    const tick = createSession(stats, SEED, 'tick');
+    expect(tick.world.priceTick).toBe('tick');
+    expect(marketView(tick, -1).priceTick).toBe('tick');
+  });
+
+  it('준비 상태: 시작 자금, 보유 없음, 시계 −1', () => {
+    const state = createGameState(session);
+    expect(state.clock).toMatchObject({ phase: 'ready', tick: -1 });
+    expect(state.trade.cash).toBe(MONEY.startCash);
+    expect(state.trade.holdings).toHaveLength(session.world.coins.length);
+    expect(totalAssetOf(session, state)).toBe(MONEY.startCash);
+  });
+});
+
+describe('현재가와 등락률', () => {
+  const coin = 3;
+  const candles = session.world.candles[coin]!;
+
+  it('준비 상태의 현재가는 과거 구간의 마지막 종가, 그 뒤는 세부 단계 가격 (D-98 ①)', () => {
+    expect(priceAt(session, coin, -1)).toBe(candles[CANDLES.history - 1]!.close);
+    expect(priceAt(session, coin, 0)).toBe(candles[CANDLES.history]!.substeps[0]);
+    expect(priceAt(session, coin, 25)).toBe(candles[CANDLES.history + 2]!.substeps[5]);
+  });
+
+  it('등락률 = 지금 가격 ÷ 24캔들 전 같은 세부 단계의 가격 − 1 (D-100)', () => {
+    const lb = PRICE_CHANGE.lookbackCandles;
+    expect(lb).toBeLessThanOrEqual(CANDLES.history);
+    const rate = (tick: number, base: number) => priceAt(session, coin, tick) / base - 1;
+    // 준비 상태: 종가끼리
+    expect(priceChange(session, coin, -1)).toBe(rate(-1, candles[CANDLES.history - 1 - lb]!.close));
+    // 기준이 과거 구간
+    expect(priceChange(session, coin, 25)).toBe(
+      rate(25, candles[CANDLES.history + 2 - lb]!.substeps[5]!),
+    );
+    expect(priceChange(session, coin, lb * SUBSTEPS - 1)).toBe(
+      rate(lb * SUBSTEPS - 1, candles[CANDLES.history - 1]!.substeps[SUBSTEPS - 1]!),
+    );
+    // 기준도 본게임
+    expect(priceChange(session, coin, lb * SUBSTEPS)).toBe(
+      rate(lb * SUBSTEPS, candles[CANDLES.history]!.substeps[0]!),
+    );
+    expect(priceChange(session, coin, TICKS - 1)).toBe(
+      rate(TICKS - 1, priceAt(session, coin, TICKS - 1 - lb * SUBSTEPS)),
+    );
+  });
+});
+
+describe('진행 (P-3)', () => {
+  it('재생 중이 아니면 그대로', () => {
+    const ready = createGameState(session);
+    expect(stepGame(session, ready, 10_000)).toBe(ready);
+    const paused = { ...ready, clock: pause(play(ready.clock)) };
+    expect(stepGame(session, paused, 10_000)).toBe(paused);
+  });
+
+  it('한 번에 여러 틱이 지나가도 틱마다 그 세부 단계 가격으로 지정가를 판정한다', () => {
+    const coin = 0;
+    // 0~29틱 중 가장 낮은 가격과 그 틱 (넣은 틱 −1 뒤부터 판정)
+    let low = Infinity;
+    let lowTick = -1;
+    for (let t = 0; t < 30; t += 1) {
+      const p = priceAt(session, coin, t);
+      if (p < low) [low, lowTick] = [p, t];
+    }
+    const limit = low * 1.000_000_1;
+    expect(limit).toBeLessThan(priceAt(session, coin, -1));
+    let state = order(started(), {
+      type: 'limit',
+      coinId: coin,
+      side: 'buy',
+      price: limit,
+      quantity: 1_000_000 / limit,
+    });
+    state = stepGame(session, state, STEP * 30);
+    expect(state.clock.tick).toBe(29);
+    const fill = state.trade.fills[0]!;
+    expect(fill.tick).toBeLessThanOrEqual(lowTick);
+    expect(fill.price).toBe(priceAt(session, coin, fill.tick));
+    expect(fill.price).toBeLessThanOrEqual(limit);
+    expect(state.trade.orders).toHaveLength(0);
+  });
+
+  it('마지막 틱이 지나면 끝: 남은 지정가를 취소하고 묶인 현금을 돌려준다 (P-5)', () => {
+    let state = order(started(), { type: 'marketBuy', coinId: 1, amount: 2_000_000 });
+    state = order(state, {
+      type: 'limit',
+      coinId: 2,
+      side: 'buy',
+      price: priceAt(session, 2, -1) * 0.01,
+      quantity: 1_000_000 / (priceAt(session, 2, -1) * 0.01),
+    });
+    expect(tiedCash(state.trade)).toBeGreaterThan(0);
+    const cash = state.trade.cash + tiedCash(state.trade);
+    state = stepGame(session, state, STEP * (TICKS - 1));
+    expect(state.clock.phase).toBe('playing');
+    expect(state.trade.orders).toHaveLength(1);
+    state = stepGame(session, state, STEP);
+    expect(state.clock).toMatchObject({ phase: 'ended', tick: TICKS - 1 });
+    expect(state.trade.orders).toHaveLength(0);
+    expect(state.trade.cash).toBe(cash);
+    // 보유 코인은 마지막 가격으로 평가, 매도 수수료는 빼지 않는다
+    const holding = state.trade.holdings[1]!;
+    expect(totalAssetOf(session, state)).toBe(
+      cash + holding.quantity * priceAt(session, 1, TICKS - 1),
+    );
+    // 끝난 뒤에는 진행·주문이 없다
+    expect(stepGame(session, state, STEP * 10)).toBe(state);
+    const after = applyOrder(session, state, { type: 'marketSell', coinId: 1, quantity: 1 });
+    expect(after.result).toEqual({ ok: false, reason: { code: 'gameEnded' } });
+    expect(after.state).toBe(state);
+  });
+
+  it('준비·일시정지 중 주문은 그 틱의 가격으로 체결된다', () => {
+    let state = order(createGameState(session), { type: 'marketBuy', coinId: 4, amount: 100_000 });
+    expect(state.trade.fills[0]).toMatchObject({ tick: -1, price: priceAt(session, 4, -1) });
+    state = stepGame(session, { ...state, clock: play(state.clock) }, STEP * 7);
+    state = { ...state, clock: pause(state.clock) };
+    state = order(state, {
+      type: 'marketSell',
+      coinId: 4,
+      quantity: state.trade.holdings[4]!.quantity,
+    });
+    expect(state.trade.fills[1]).toMatchObject({ tick: 6, price: priceAt(session, 4, 6) });
+    expect(state.trade.holdings[4]!.quantity).toBe(0);
+  });
+
+  it('거부된 주문과 취소', () => {
+    const state = started();
+    const rejected = applyOrder(session, state, { type: 'marketBuy', coinId: 0, amount: 100 });
+    expect(rejected.result.ok).toBe(false);
+    expect(rejected.state).toBe(state);
+    const price = priceAt(session, 0, -1) * 0.5;
+    const placed = order(state, {
+      type: 'limit',
+      coinId: 0,
+      side: 'buy',
+      price,
+      quantity: 10_000 / price,
+    });
+    const cancelled = order(placed, { type: 'cancel', orderId: placed.trade.orders[0]!.id });
+    expect(cancelled.trade.cash).toBe(MONEY.startCash);
+  });
+});
+
+describe('불변식 (fast-check, 판 전체)', () => {
+  type Op = { t: 'step'; ms: number } | { t: 'pause' } | { t: 'order'; action: OrderAction };
+  const coin = fc.integer({ min: 0, max: session.world.coins.length - 1 });
+  const op: fc.Arbitrary<Op> = fc.oneof(
+    {
+      weight: 3,
+      arbitrary: fc.record({
+        t: fc.constant('step' as const),
+        ms: fc.integer({ min: 0, max: 400_000 }),
+      }),
+    },
+    fc.record({ t: fc.constant('pause' as const) }),
+    fc.record({
+      t: fc.constant('order' as const),
+      action: fc.oneof(
+        fc.record({
+          type: fc.constant('marketBuy' as const),
+          coinId: coin,
+          amount: fc.integer({ min: 0, max: 3_000_000 }),
+        }),
+        fc.record({
+          type: fc.constant('marketSell' as const),
+          coinId: coin,
+          quantity: fc.double({ min: 0, max: 1e6, noNaN: true }),
+        }),
+        fc.record({
+          type: fc.constant('limit' as const),
+          coinId: coin,
+          side: fc.constantFrom('buy' as const, 'sell' as const),
+          // 아래에서 현재가 × 배율로 바꾼다
+          price: fc.double({ min: 0.8, max: 1.2, noNaN: true }),
+          quantity: fc.integer({ min: 0, max: 3_000_000 }),
+        }),
+        fc.record({ type: fc.constant('cancel' as const), orderId: fc.nat({ max: 40 }) }),
+      ),
+    }),
+  );
+
+  /** 지정가 배율·금액을 그 틱의 가격과 수량으로 */
+  function concrete(state: GameState, action: OrderAction): OrderAction {
+    if (action.type !== 'limit') return action;
+    const price = priceAt(session, action.coinId, state.clock.tick) * action.price;
+    return { ...action, price, quantity: action.quantity / price };
+  }
+
+  it('현금 ≥ 0·정수, 돈은 체결로만 움직이고, 지정가 체결 가격은 그 틱의 세부 단계 가격, 끝나면 대기 주문 없음', () => {
+    fc.assert(
+      fc.property(fc.array(op, { maxLength: 40 }), (ops) => {
+        let state = createGameState(session);
+        for (const o of ops) {
+          if (o.t === 'step')
+            state = stepGame(session, { ...state, clock: play(state.clock) }, o.ms);
+          else if (o.t === 'pause') state = { ...state, clock: pause(state.clock) };
+          else state = applyOrder(session, state, concrete(state, o.action)).state;
+        }
+        const { trade } = state;
+        expect(Number.isInteger(trade.cash) && trade.cash >= 0).toBe(true);
+        let flow = 0;
+        for (const fill of trade.fills) {
+          flow += fill.side === 'buy' ? -(fill.amount + fill.fee) : fill.amount - fill.fee;
+          if (fill.orderId !== null && fill.tick >= 0) {
+            expect(fill.price).toBe(priceAt(session, fill.coinId, fill.tick));
+          }
+        }
+        expect(trade.cash + tiedCash(trade)).toBe(MONEY.startCash + flow);
+        expect(trade.holdings.every((h) => h.quantity >= 0)).toBe(true);
+        if (state.clock.phase === 'ended') expect(trade.orders).toHaveLength(0);
+      }),
+      { numRuns: 100 },
+    );
+  });
+});

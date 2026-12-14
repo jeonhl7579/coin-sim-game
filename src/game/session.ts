@@ -1,0 +1,156 @@
+// 한 판 (P-2, P-3): 통계 불러오기와 세계 생성을 감싸 store에 주고(D-23), 시계 진행·틱 처리·주문을 묶는다.
+// store는 engine을 import할 수 없으므로 판에 필요한 engine 기능은 이 파일을 거친다.
+// 모든 함수는 상태를 바꾸지 않고 새 상태를 돌려준다. store는 stepGame 결과로 틱마다 set을 한 번만 한다.
+
+import { PRICE_CHANGE } from '@/config/game';
+import type { PriceTickMode } from '@/config/candles';
+import { CANDLES, SUBSTEPS } from '@/config/world';
+import { createFeed, tickPosition, type Feed } from '@/engine/feed';
+import { loadStats } from '@/engine/loadStats';
+import type { StatsFile } from '@/engine/statsSchema';
+import type { GameWorld } from '@/engine/types';
+import { generateWorld } from '@/engine/world';
+import { advanceClock, createClock, type ClockState } from './clock';
+import {
+  cancelOrder,
+  matchOrders,
+  placeLimit,
+  placeMarketBuy,
+  placeMarketSell,
+  settleOrders,
+} from './orders';
+import { createTradeState, totalAsset } from './portfolio';
+import type { MarketView, OrderResult, Side, TradeState } from './types';
+
+/** 시드는 32비트 부호 없는 정수다 (mulberry32, F-05) */
+export const SEED_MAX = 2 ** 32 - 1;
+
+/** 한 판에서 바뀌지 않는 것: 미리 만든 세계와 시세 공급 */
+export interface GameSession {
+  world: GameWorld;
+  feed: Feed;
+}
+
+/** 한 판에서 바뀌는 것 */
+export interface GameState {
+  clock: ClockState;
+  trade: TradeState;
+}
+
+/** 주문 입력 (F-16, F-17). 시장가 매수는 금액, 나머지는 수량 (D-98 ②) */
+export type OrderAction =
+  | { type: 'marketBuy'; coinId: number; amount: number }
+  | { type: 'marketSell'; coinId: number; quantity: number }
+  | { type: 'limit'; coinId: number; side: Side; price: number; quantity: number }
+  | { type: 'cancel'; orderId: number };
+
+/** 게임용 통계를 불러온다 (engine loadStats, 실패하면 오류를 그대로 넘긴다) */
+export function loadGameStats(): Promise<StatsFile> {
+  return loadStats();
+}
+
+export function isValidSeed(seed: number): boolean {
+  return Number.isInteger(seed) && seed >= 0 && seed <= SEED_MAX;
+}
+
+/** 판 만들기: 시드와 호가 모드로 세계를 만들고 시세 공급을 연다 */
+export function createSession(
+  stats: StatsFile,
+  seed: number,
+  priceTick: PriceTickMode,
+): GameSession {
+  if (!isValidSeed(seed)) throw new RangeError(`session: 시드는 0~${SEED_MAX}의 정수 (${seed})`);
+  const world = generateWorld(stats, seed, priceTick);
+  return { world, feed: createFeed(world) };
+}
+
+/** 준비 상태의 새 판: 시작 자금, 보유 없음, 시계 −1 */
+export function createGameState(session: GameSession): GameState {
+  return { clock: createClock(), trade: createTradeState(session.world.coins.length) };
+}
+
+/** 그 틱의 현재가. 준비 상태(−1)는 과거 구간의 마지막 종가 (D-98 ①) */
+export function priceAt(session: GameSession, coinId: number, tick: number): number {
+  if (tick < 0) return session.feed.history(coinId).at(-1)!.close;
+  return session.feed.price(coinId, tick);
+}
+
+/** 지금 틱에서 주문할 때 보는 시장 */
+export function marketView(session: GameSession, tick: number): MarketView {
+  return {
+    tick,
+    priceTick: session.world.priceTick,
+    price: (coinId) => priceAt(session, coinId, tick),
+  };
+}
+
+/**
+ * 등락률 (F-26, D-100): 지금 가격 ÷ PRICE_CHANGE.lookbackCandles캔들 전 같은 세부 단계의 가격 − 1.
+ * 준비 상태는 과거 구간 마지막 종가 ÷ 그만큼 전 캔들의 종가. 기준이 과거 구간이면 과거 캔들에서 읽는다
+ */
+export function priceChange(session: GameSession, coinId: number, tick: number): number {
+  const lookback = PRICE_CHANGE.lookbackCandles;
+  const history = session.feed.history(coinId);
+  const now = priceAt(session, coinId, tick);
+  let base: number;
+  if (tick < 0) {
+    base = history[CANDLES.history - 1 - lookback]!.close;
+  } else if (tick >= lookback * SUBSTEPS) {
+    base = session.feed.price(coinId, tick - lookback * SUBSTEPS);
+  } else {
+    const { candle, substep } = tickPosition(tick);
+    base = history[candle - lookback]!.substeps[substep - 1]!;
+  }
+  return now / base - 1;
+}
+
+/** 총자산 = 현금 + 묶인 현금 + 보유 코인을 지금 가격으로 평가 (반올림하지 않음, 표시할 때 내림) */
+export function totalAssetOf(session: GameSession, state: GameState): number {
+  return totalAsset(state.trade, (coinId) => priceAt(session, coinId, state.clock.tick));
+}
+
+/**
+ * 경과 시간만큼 진행한다 (P-3): 지나간 틱마다 그 세부 단계 가격으로 지정가를 판정하고,
+ * 마지막 틱을 지나면 판 끝 정산(남은 지정가 취소, 묶인 현금 반환, P-5)을 한다.
+ * 재생 중이 아니면 그대로 돌려준다
+ */
+export function stepGame(session: GameSession, state: GameState, elapsedMs: number): GameState {
+  const clock = advanceClock(state.clock, elapsedMs, session.feed.tickCount);
+  if (clock === state.clock) return state;
+  let trade = state.trade;
+  for (let tick = state.clock.tick + 1; tick <= clock.tick; tick += 1) {
+    trade = matchOrders(trade, tick, (coinId) => session.feed.price(coinId, tick)).state;
+  }
+  if (clock.phase === 'ended') trade = settleOrders(trade);
+  return { clock, trade };
+}
+
+/**
+ * 주문·취소 (F-16, F-17). 지금 틱의 가격으로 처리한다.
+ * 준비·재생·일시정지에서 할 수 있고, 끝난 판에서는 거부한다
+ */
+export function applyOrder(
+  session: GameSession,
+  state: GameState,
+  action: OrderAction,
+): { state: GameState; result: OrderResult } {
+  if (state.clock.phase === 'ended') {
+    return { state, result: { ok: false, reason: { code: 'gameEnded' } } };
+  }
+  const market = marketView(session, state.clock.tick);
+  const result = runOrder(state.trade, action, market);
+  return { state: result.ok ? { ...state, trade: result.state } : state, result };
+}
+
+function runOrder(trade: TradeState, action: OrderAction, market: MarketView): OrderResult {
+  switch (action.type) {
+    case 'marketBuy':
+      return placeMarketBuy(trade, action.coinId, action.amount, market);
+    case 'marketSell':
+      return placeMarketSell(trade, action.coinId, action.quantity, market);
+    case 'limit':
+      return placeLimit(trade, action, market);
+    case 'cancel':
+      return cancelOrder(trade, action.orderId);
+  }
+}

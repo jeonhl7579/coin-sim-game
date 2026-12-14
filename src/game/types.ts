@@ -77,7 +77,9 @@ export type OrderRejection =
   /** 호가 모드에서 지정가가 호가 단위 배수가 아님 */
   | { code: 'offTick'; tick: number }
   /** 없는 주문 (이미 체결·취소됨) */
-  | { code: 'unknownOrder' };
+  | { code: 'unknownOrder' }
+  /** 끝난 판 */
+  | { code: 'gameEnded' };
 
 export type OrderResult =
   { ok: true; state: TradeState; fill: Fill | null } | { ok: false; reason: OrderRejection };

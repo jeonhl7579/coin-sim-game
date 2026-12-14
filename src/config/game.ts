@@ -18,3 +18,27 @@ export const MONEY = {
   minOrder: number;
   quantityDecimals: number;
 };
+
+/** 배속 (OVERVIEW 2장, 확정) */
+export type Speed = 1 | 2 | 3;
+
+/**
+ * 템포 (OVERVIEW 2장 "게임 규칙")
+ * - speeds: 고를 수 있는 배속 (확정)
+ * - candleMs: 배속별 캔들 하나의 실제 시간 (ms). 1배속 3초 → 600캔들 30분 [테스트 후 결정] PT-01·02
+ *   세부 단계 하나는 candleMs ÷ SUBSTEPS (config/world.ts, PT-03)
+ * 프레임이 늦게 와서 밀린 시간은 틱을 모두 처리한다 (D-100)
+ */
+export const TEMPO = {
+  speeds: [1, 2, 3],
+  candleMs: { 1: 3000, 2: 1500, 3: 1000 },
+} as const satisfies { speeds: readonly Speed[]; candleMs: Record<Speed, number> };
+
+/**
+ * 코인 등락률의 기준 (F-26, D-100): 지금 가격 ÷ 이 캔들 수 전 같은 시각의 가격 − 1.
+ * 24캔들 = 게임 안 하루 (실제 거래소의 24시간 등락과 같음). 과거 구간(CANDLES.history)보다 길면 안 된다
+ * [임시값] PT-26
+ */
+export const PRICE_CHANGE = {
+  lookbackCandles: 24,
+} as const;
