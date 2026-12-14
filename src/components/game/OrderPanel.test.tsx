@@ -96,6 +96,28 @@ describe('S-04 주문 패널', () => {
     expect(renderHook(() => useOrders()).result.current).toHaveLength(1);
   });
 
+  it('바로 체결되는 지정가는 넣기 전에 알리고, 한 판에서 한 번 넣은 뒤로는 알리지 않는다 (D-106)', async () => {
+    const user = await renderPanel();
+    await user.click(screen.getByRole('button', { name: '지정가' }));
+    const current = Number(String((priceInput() as HTMLInputElement).value).replace(/,/g, ''));
+    const notice = /^지금 가격이 더 유리해서 바로 .+에 체결돼요\.$/;
+    await user.clear(priceInput());
+    await user.type(priceInput(), String(current * 2));
+    await user.type(sizeInput(), String(20_000 / current));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    // 지금 가격보다 낮으면 대기 주문이라 안내 없음
+    await user.clear(priceInput());
+    await user.type(priceInput(), String(current / 2));
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    // 바로 체결되는 지정가를 한 번 넣으면 그 판에서는 다시 보이지 않는다
+    await user.clear(priceInput());
+    await user.type(priceInput(), String(current * 2));
+    await user.click(orderButton());
+    expect(holding().quantity).toBeGreaterThan(0);
+    await user.type(sizeInput(), String(20_000 / current));
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
   it('호가 모드: 호가 단위에 맞지 않는 지정가 (D-98 ④)', async () => {
     const user = await renderPanel('1');
     await user.click(screen.getByRole('button', { name: '지정가' }));

@@ -268,9 +268,14 @@ export interface OrderPreview {
   reason: OrderRejection['code'] | null;
   /** 거부 이유의 숫자 (min, max, tick) */
   reasonValue: number | null;
-  /** 주문 금액 (원, 매수 올림·매도 내림) */
+  /** 주문 금액 (원, 매수 올림·매도 내림). 바로 체결되면 실제 체결 금액 */
   amount: number;
   fee: number;
+  /**
+   * 지정가가 지금 가격보다 불리해 넣자마자 체결될 때 그 체결 가격 (D-98 ①). 아니면 null.
+   * 화면은 이 값으로 "바로 체결돼요" 안내를 보인다 (D-106)
+   */
+  instantPrice: number | null;
 }
 
 export function previewOrder(
@@ -279,9 +284,21 @@ export function previewOrder(
   action: OrderAction,
 ): OrderPreview {
   const { result } = applyOrder(session, state, action);
+  if (result.ok && result.fill) {
+    const { fill } = result;
+    return {
+      ok: true,
+      reason: null,
+      reasonValue: null,
+      amount: fill.amount,
+      fee: fill.fee,
+      instantPrice: action.type === 'limit' ? fill.price : null,
+    };
+  }
   const amount = estimateAmount(session, state, action);
   const fee = amount > 0 ? feeOf(amount) : 0;
-  if (result.ok) return { ok: true, reason: null, reasonValue: null, amount, fee };
+  if (result.ok)
+    return { ok: true, reason: null, reasonValue: null, amount, fee, instantPrice: null };
   const { reason } = result;
   const reasonValue =
     reason.code === 'belowMinimum'
@@ -291,7 +308,7 @@ export function previewOrder(
         : reason.code === 'offTick'
           ? reason.tick
           : null;
-  return { ok: false, reason: reason.code, reasonValue, amount, fee };
+  return { ok: false, reason: reason.code, reasonValue, amount, fee, instantPrice: null };
 }
 
 function positive(x: number): boolean {

@@ -4,7 +4,7 @@ import { subscribeFills, type FillMessage } from '@/store/gameStore';
 import styles from './FillToasts.module.css';
 
 // 체결 토스트 (S-04 연출, PT-25): 들어올 때 is-entering, duration-toast 머문 뒤 is-leaving(duration-fast)으로 사라진다.
-// 3개를 넘으면 가장 오래된 것부터 사라진다. 시간은 토큰 CSS 변수에서 읽는다.
+// 3개를 넘으면 가장 오래된 것부터 사라진다. 시간은 토큰 CSS 변수에서 읽는다. 자리는 화면 위쪽 가운데 (D-106)
 
 const MAX_TOASTS = 3;
 
