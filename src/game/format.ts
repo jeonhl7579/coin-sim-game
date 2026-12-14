@@ -1,0 +1,73 @@
+// 숫자 표시 (SCREENS 1장 "숫자 표시", D-98 ③, D-100). 화면은 이 함수가 만든 문자열만 쓴다.
+// 반올림은 Intl 표시 반올림만 쓰고, 금액 내림은 money.ts에 맡긴다 (D-33).
+// ▲▼ 기호와 색은 붙이지 않는다. 등락은 방향을 따로 돌려주고 화면의 cs-delta가 기호를 붙인다 (디자인 시스템 PriceDelta)
+
+import { tickOf } from '@/engine/candles';
+import { MONEY } from '@/config/game';
+import { floorWon } from './money';
+
+export type Direction = 'up' | 'down' | 'flat';
+
+const LOCALE = 'ko-KR';
+
+const WON = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+const QUANTITY = new Intl.NumberFormat(LOCALE, {
+  maximumFractionDigits: MONEY.quantityDecimals,
+});
+const RATE = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** 1원 미만 코인 가격: 유효숫자 4자리 */
+const SMALL_PRICE = new Intl.NumberFormat(LOCALE, {
+  minimumSignificantDigits: 4,
+  maximumSignificantDigits: 4,
+});
+/** 1원 이상 코인 가격: 소수 자릿수별 */
+const PRICE_BY_DECIMALS = new Map<number, Intl.NumberFormat>();
+
+function priceFormat(decimals: number): Intl.NumberFormat {
+  let format = PRICE_BY_DECIMALS.get(decimals);
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALE, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    PRICE_BY_DECIMALS.set(decimals, format);
+  }
+  return format;
+}
+
+/** 호가 단위의 소수 자릿수 (1000 → 0, 0.1 → 1, 0.001 → 3) */
+export function tickDecimals(tick: number): number {
+  const text = String(tick);
+  const dot = text.indexOf('.');
+  return dot < 0 ? 0 : text.length - dot - 1;
+}
+
+/** 원 금액: 원 단위로 내린 정수, 천 단위 쉼표 (10,234,000). 평가금액·총자산도 표시할 때 내린다 (conventions 6장) */
+export function formatWon(amount: number): string {
+  return WON.format(floorWon(amount));
+}
+
+/**
+ * 코인 가격: 호가 단위 표의 소수 자릿수 (48,210,000 / 812.4 / 96.12 / 1.234).
+ * 1원 미만은 유효숫자 4자리 (0.01234)
+ */
+export function formatPrice(price: number): string {
+  if (price < 1) return SMALL_PRICE.format(price);
+  return priceFormat(tickDecimals(tickOf(price))).format(price);
+}
+
+/** 수량: 끝의 0을 뺀 최대 소수 8자리, 천 단위 쉼표 (0.05 / 1,200 / 0.00012345) */
+export function formatQuantity(quantity: number): string {
+  return QUANTITY.format(quantity);
+}
+
+/**
+ * 등락률·수익률 (비율 0.031 → "3.1%", 방향 up). 숫자는 절대값이고 기호는 화면이 방향으로 붙인다.
+ * 보이는 값이 0.0%이면 보합(flat)이다 (D-100)
+ */
+export function formatRate(ratio: number): { text: string; direction: Direction } {
+  const digits = RATE.format(Math.abs(ratio) * 100);
+  const text = `${digits}%`;
+  if (digits === RATE.format(0)) return { text, direction: 'flat' };
+  return { text, direction: ratio > 0 ? 'up' : 'down' };
+}

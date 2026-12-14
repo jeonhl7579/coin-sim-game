@@ -44,7 +44,7 @@ npm run format:check   # Prettier 검사 (CI)
 src/main.tsx, src/router.tsx   진입점, createBrowserRouter와 루트 errorElement
 src/config/          템포·수수료·등급·이벤트 설정값 (engine·game이 함께 import)
 src/engine/          통계 + 시드 → GameWorld 생성, feed, loadStats(). 순수 TS
-src/game/            시계, 주문, 포트폴리오, 이벤트 판정, 결과, 기록 형식(records.ts). 순수 TS
+src/game/            시계, 판(session.ts: 통계·세계 생성 감싸기, 틱 처리), 주문, 포트폴리오, 숫자 표시(format.ts), 이벤트 판정, 결과, 기록 형식(records.ts). 순수 TS
 src/store/           Zustand gameStore 하나(game을 React에 연결, 타이머), recordsStorage.ts(localStorage)
 src/components/      화면별 폴더(game/, result/, records/) + common/. 그리기와 입력
 src/pages/           라우트당 1개(MainPage, PlayPage, ResultPage, RecordsPage). loader, useBlocker
