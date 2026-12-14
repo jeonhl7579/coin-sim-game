@@ -3,6 +3,7 @@ import {
   candleOpenTime,
   formatGameDay,
   formatFeeRate,
+  formatGameGuide,
   formatGameTime,
   formatPrice,
   formatQuantity,
@@ -87,4 +88,13 @@ describe('게임 시각 (D-103)', () => {
 
 it('수수료율 표시', () => {
   expect(formatFeeRate()).toBe('0.05%');
+});
+
+it('시작 안내 숫자는 설정값에서 만든다 (D-105)', () => {
+  expect(formatGameGuide()).toEqual({
+    days: '25',
+    candles: '600',
+    minutes: { 1: '30', 2: '15', 3: '10' },
+    startCash: '1,000만',
+  });
 });

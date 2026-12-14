@@ -66,6 +66,8 @@ describe('PlayPage 판의 수명', () => {
     await renderEntered('/play?seed=7&tick=1');
     expect(console.info).toHaveBeenCalledWith('[coin-sim] 시드 7 (호가 모드)');
     expect(phase()).toBe('ready');
+    // 시장에 들어오면 시작 안내 모달 (D-105)
+    expect(screen.getByRole('dialog', { name: '이번 판의 코인이에요' })).toBeInTheDocument();
   });
 
   it('탭을 숨기면 자동 일시정지하고, 돌아와도 재개하지 않는다', async () => {

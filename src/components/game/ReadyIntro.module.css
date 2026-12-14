@@ -1,0 +1,43 @@
+/* 시작 안내 모달 (D-105): 화면 전체를 덮는 덮개 가운데에 확인 창.
+   코인 한 줄(티커 · 이름 · 성격 한 줄)이 한 줄에 들어가도록 기본 확인 창보다 넓게 둔다 */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: var(--space-5);
+}
+/* 빌드에서 components.css가 이 파일보다 뒤에 올 수 있어 .cs-dialog의 width를 이기도록 두 클래스로 고른다 */
+.dialog:global(.cs-dialog) {
+  box-sizing: border-box;
+  width: calc(var(--size-dialog) * 1.6);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+.title {
+  margin: 0;
+}
+.coins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.coin {
+  display: grid;
+  grid-template-columns: calc(var(--space-7) + var(--space-4)) minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+.guide {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sub {
+  color: var(--ink-sub);
+}
