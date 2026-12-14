@@ -7,6 +7,7 @@ import { pause as pauseClock, play as playClock, setSpeed as setClockSpeed } fro
 import type { ClockPhase } from '@/game/clock';
 import {
   candleOpenTime,
+  formatFeeRate,
   formatGameDay,
   formatGameTime,
   formatPrice,
@@ -337,6 +338,11 @@ export function useFillCount(): number {
 }
 
 // ── S-04 화면용 훅 (D-103) ────────────────────────────────
+
+/** 수수료율 표시 (주문 패널 "수수료 0.05%") */
+export function useFeeRateText(): string {
+  return formatFeeRate();
+}
 
 /** 상단바 게임 시각 (D+3 14:06) */
 export function useGameTimeText(): string {

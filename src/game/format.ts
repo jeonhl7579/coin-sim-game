@@ -74,6 +74,11 @@ export function formatRate(ratio: number): { text: string; direction: Direction 
   return { text, direction: ratio > 0 ? 'up' : 'down' };
 }
 
+/** 수수료율 표시 (0.05%) */
+export function formatFeeRate(): string {
+  return `${QUANTITY.format(MONEY.feeRate * 100)}%`;
+}
+
 /**
  * 손익 금액 (원): 절대값을 원 단위로 내린 글자와 방향. 빼기 부호는 붙이지 않고 ▲▼는 화면이 붙인다 (D-103).
  * 보이는 값이 0이면 보합

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   candleOpenTime,
   formatGameDay,
+  formatFeeRate,
   formatGameTime,
   formatPrice,
   formatQuantity,
@@ -82,4 +83,8 @@ describe('게임 시각 (D-103)', () => {
     expect(formatGameTime(candleOpenTime(0))).toBe('D-4 05:00');
     expect(formatGameDay(candleOpenTime(699))).toBe('D+26');
   });
+});
+
+it('수수료율 표시', () => {
+  expect(formatFeeRate()).toBe('0.05%');
 });

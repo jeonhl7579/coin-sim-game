@@ -15,7 +15,40 @@ vi.mock('@/game/session', async (importOriginal) => ({
   loadGameStats: vi.fn(() => Promise.resolve(fixture as StatsFile)),
 }));
 
+// jsdom에는 canvas가 없어 차트 라이브러리를 가짜로 바꾼다. 테스트는 vi.mocked(createChart)로 호출을 본다
+vi.mock('lightweight-charts', () => {
+  const series = () => ({
+    setData: vi.fn(),
+    update: vi.fn(),
+    createPriceLine: vi.fn((options: unknown) => ({ options })),
+    removePriceLine: vi.fn(),
+    priceScale: () => ({ applyOptions: vi.fn() }),
+  });
+  const timeScale = {
+    fitContent: vi.fn(),
+    timeToCoordinate: vi.fn(() => 100),
+    options: () => ({ barSpacing: 6 }),
+    subscribeVisibleLogicalRangeChange: vi.fn(),
+    unsubscribeVisibleLogicalRangeChange: vi.fn(),
+    subscribeSizeChange: vi.fn(),
+    unsubscribeSizeChange: vi.fn(),
+  };
+  return {
+    createChart: vi.fn(() => ({
+      addSeries: vi.fn(series),
+      timeScale: () => timeScale,
+      remove: vi.fn(),
+    })),
+    CandlestickSeries: 'Candlestick',
+    HistogramSeries: 'Histogram',
+    ColorType: { Solid: 'solid' },
+    LineStyle: { Dotted: 1, Dashed: 2 },
+    TickMarkType: { Year: 0, Month: 1, DayOfMonth: 2, Time: 3, TimeWithSeconds: 4 },
+  };
+});
+
 afterEach(() => {
   cleanup();
   resetGameStore(); // D-29
+  vi.clearAllMocks();
 });

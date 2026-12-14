@@ -7,3 +7,8 @@ export function readDurationMs(name: `--${string}`): number {
   if (!Number.isFinite(value)) return 0;
   return text.endsWith('ms') ? value : text.endsWith('s') ? value * 1000 : value;
 }
+
+/** 색 등 토큰 값 그대로 (차트 라이브러리처럼 CSS 변수를 직접 못 쓰는 곳에 넘길 때). 없으면 '' */
+export function readToken(name: `--${string}`): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
