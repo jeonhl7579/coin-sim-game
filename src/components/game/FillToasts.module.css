@@ -10,6 +10,15 @@
   gap: var(--space-2);
   z-index: 2;
 }
-.sub {
-  color: var(--ink-sub);
+/* 게임 바탕(어두운 남색)과 구분되도록 강조색 바탕에 버튼 글자색 (D-107, PT-25).
+   .cs-toast의 바탕·여백을 이기도록 두 클래스로 고른다 */
+.toast:global(.cs-toast) {
+  padding-left: var(--space-5);
+  padding-right: var(--space-5);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.toast :global(.cs-toast__mark) {
+  color: var(--on-accent);
 }
