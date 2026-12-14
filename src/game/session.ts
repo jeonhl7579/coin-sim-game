@@ -2,13 +2,13 @@
 // store는 engine을 import할 수 없으므로 판에 필요한 engine 기능은 이 파일을 거친다.
 // 모든 함수는 상태를 바꾸지 않고 새 상태를 돌려준다. store는 stepGame 결과로 틱마다 set을 한 번만 한다.
 
-import { PRICE_CHANGE } from '@/config/game';
-import type { PriceTickMode } from '@/config/candles';
+import { MONEY, PRICE_CHANGE } from '@/config/game';
+import { PRICE_TICK, type PriceTickMode } from '@/config/candles';
 import { CANDLES, SUBSTEPS } from '@/config/world';
 import { createFeed, tickPosition, type Feed } from '@/engine/feed';
 import { loadStats } from '@/engine/loadStats';
 import type { StatsFile } from '@/engine/statsSchema';
-import type { GameWorld } from '@/engine/types';
+import type { Candle, GameWorld } from '@/engine/types';
 import { generateWorld } from '@/engine/world';
 import { advanceClock, createClock, type ClockState } from './clock';
 import {
@@ -51,6 +51,21 @@ export function loadGameStats(): Promise<StatsFile> {
 
 export function isValidSeed(seed: number): boolean {
   return Number.isInteger(seed) && seed >= 0 && seed <= SEED_MAX;
+}
+
+/**
+ * 주소의 ?seed= 값 (D-100). 10진수 정수 글자이고 시드 범위 안이면 그 값, 아니면 null.
+ * 없거나 잘못되면 store가 무작위 시드를 쓴다 (잘못되면 콘솔 경고, D-101)
+ */
+export function parseSeed(text: string | null): number | null {
+  if (text === null || !/^\d{1,10}$/.test(text)) return null;
+  const seed = Number(text);
+  return isValidSeed(seed) ? seed : null;
+}
+
+/** 주소의 ?tick= 값: '1'이면 호가 모드, 아니면 기본 모드 (PT-18, D-87) */
+export function parsePriceTick(text: string | null): PriceTickMode {
+  return text === '1' ? 'tick' : PRICE_TICK.defaultMode;
 }
 
 /** 판 만들기: 시드와 호가 모드로 세계를 만들고 시세 공급을 연다 */
@@ -104,9 +119,61 @@ export function priceChange(session: GameSession, coinId: number, tick: number):
   return now / base - 1;
 }
 
+/** 캔들 칸 번호 (과거 구간 0~99, 본게임 100~699)와 그때까지의 캔들 (차트) */
+export interface IndexedCandle {
+  index: number;
+  candle: Candle;
+}
+
+/** 본게임 캔들 칸 k의 마지막 틱 */
+function lastTickOf(index: number): number {
+  return (index - CANDLES.history) * SUBSTEPS + SUBSTEPS - 1;
+}
+
+/**
+ * 그 틱까지 차트에 보이는 캔들 전체 (처음 그릴 때·코인을 바꿀 때 setData, D-28):
+ * 과거 구간 + 끝난 본게임 캔들 + 진행 중인 캔들. 준비 상태(−1)는 과거 구간만
+ */
+export function candlesUpTo(session: GameSession, coinId: number, tick: number): Candle[] {
+  const candles = session.feed.history(coinId).slice();
+  if (tick < 0) return candles;
+  const { candle: current } = tickPosition(tick);
+  for (let index = CANDLES.history; index < current; index += 1) {
+    candles.push(session.feed.candle(coinId, lastTickOf(index)));
+  }
+  candles.push(session.feed.candle(coinId, tick));
+  return candles;
+}
+
+/**
+ * fromTick 뒤 ~ toTick까지 바뀐 캔들 (틱마다 series.update, D-28).
+ * 한 번에 여러 틱이 지나 캔들을 넘어가도 지나간 캔들을 빠짐없이 완성된 모양으로 준다
+ */
+export function candleUpdates(
+  session: GameSession,
+  coinId: number,
+  fromTick: number,
+  toTick: number,
+): IndexedCandle[] {
+  if (toTick <= fromTick || toTick < 0) return [];
+  const first = tickPosition(Math.max(0, fromTick + 1)).candle;
+  const last = tickPosition(toTick).candle;
+  const updates: IndexedCandle[] = [];
+  for (let index = first; index <= last; index += 1) {
+    const tick = Math.min(toTick, lastTickOf(index));
+    updates.push({ index, candle: session.feed.candle(coinId, tick) });
+  }
+  return updates;
+}
+
 /** 총자산 = 현금 + 묶인 현금 + 보유 코인을 지금 가격으로 평가 (반올림하지 않음, 표시할 때 내림) */
 export function totalAssetOf(session: GameSession, state: GameState): number {
   return totalAsset(state.trade, (coinId) => priceAt(session, coinId, state.clock.tick));
+}
+
+/** 총자산 수익률 = 총자산 ÷ 시작 자금 − 1 */
+export function totalReturnOf(session: GameSession, state: GameState): number {
+  return totalAssetOf(session, state) / MONEY.startCash - 1;
 }
 
 /**

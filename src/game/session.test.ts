@@ -8,15 +8,20 @@ import { pause, play } from './clock';
 import { tiedCash } from './portfolio';
 import {
   applyOrder,
+  candlesUpTo,
+  candleUpdates,
   createGameState,
   createSession,
   isValidSeed,
   marketView,
+  parsePriceTick,
+  parseSeed,
   priceAt,
   priceChange,
   SEED_MAX,
   stepGame,
   totalAssetOf,
+  totalReturnOf,
   type GameState,
   type OrderAction,
 } from './session';
@@ -59,6 +64,62 @@ describe('판 만들기 (P-2)', () => {
     expect(state.trade.cash).toBe(MONEY.startCash);
     expect(state.trade.holdings).toHaveLength(session.world.coins.length);
     expect(totalAssetOf(session, state)).toBe(MONEY.startCash);
+    expect(totalReturnOf(session, state)).toBe(0);
+  });
+});
+
+describe('주소 매개변수 (?seed=, ?tick=1)', () => {
+  it('?seed=는 10진수 정수이고 범위 안일 때만 (D-100, D-101)', () => {
+    expect(parseSeed('0')).toBe(0);
+    expect(parseSeed('4294967295')).toBe(SEED_MAX);
+    for (const bad of [
+      null,
+      '',
+      'abc',
+      '-1',
+      '1.5',
+      '1e3',
+      '0x10',
+      ' 7',
+      '4294967296',
+      '99999999999',
+    ]) {
+      expect(parseSeed(bad)).toBeNull();
+    }
+  });
+
+  it("?tick=1이면 호가 모드, 아니면 기본 모드 ('none')", () => {
+    expect(parsePriceTick('1')).toBe('tick');
+    expect(parsePriceTick(null)).toBe('none');
+    expect(parsePriceTick('0')).toBe('none');
+  });
+});
+
+describe('차트 캔들 (D-28)', () => {
+  const coin = 2;
+  const world = session.world.candles[coin]!;
+
+  it('준비 상태는 과거 구간만, 그 뒤는 끝난 캔들 + 진행 중인 캔들', () => {
+    expect(candlesUpTo(session, coin, -1)).toEqual(world.slice(0, CANDLES.history));
+    const at = candlesUpTo(session, coin, 23);
+    expect(at).toHaveLength(CANDLES.history + 3);
+    expect(at.slice(0, CANDLES.history + 2)).toEqual(world.slice(0, CANDLES.history + 2));
+    const partial = at.at(-1)!;
+    expect(partial.open).toBe(world[CANDLES.history + 2]!.open);
+    expect(partial.close).toBe(world[CANDLES.history + 2]!.substeps[3]);
+    expect(candlesUpTo(session, coin, TICKS - 1)).toEqual(world);
+  });
+
+  it('바뀐 캔들: 한 틱이면 진행 중인 캔들 하나, 캔들을 넘어가면 지나간 캔들을 완성된 모양으로', () => {
+    expect(candleUpdates(session, coin, 5, 5)).toEqual([]);
+    expect(candleUpdates(session, coin, -1, 0)).toEqual([
+      { index: CANDLES.history, candle: session.feed.candle(coin, 0) },
+    ]);
+    const jump = candleUpdates(session, coin, 7, 31);
+    expect(jump.map((u) => u.index)).toEqual([100, 101, 102, 103]);
+    expect(jump[0]!.candle).toEqual(world[100]);
+    expect(jump[2]!.candle).toEqual(world[102]);
+    expect(jump[3]!.candle.close).toBe(world[103]!.substeps[1]);
   });
 });
 
