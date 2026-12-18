@@ -141,6 +141,25 @@ export interface WorldEvent extends GameEvent {
   pausePrices: number[];
 }
 
+/** 뉴스 기사 하나 (F-13, F-36). 보이는 시각(캔들 칸 번호, 세부 단계)에 뉴스 피드로 나간다 */
+export interface NewsItem {
+  /** 0부터, 보이는 시각 순서 */
+  id: number;
+  /** 기사의 바탕이 된 이벤트 */
+  eventId: number;
+  /** 이벤트 기사 / 전파 대상의 후속 기사 */
+  kind: 'event' | 'followUp';
+  /** 칩에 보일 코인 (시장 이벤트 기사면 null) */
+  coinId: number | null;
+  /** 보이는 캔들 칸 번호 t. 이벤트 기사는 이벤트 칸, 후속 기사는 도착 칸 */
+  candle: number;
+  /** 보이는 세부 단계 (1부터). 이벤트 기사는 일시정지 세부 단계, 후속 기사는 도착 세부 단계 */
+  substep: number;
+  title: string;
+  /** 이벤트 기사의 본문 (모달에 보임). 후속 기사는 null */
+  body: string | null;
+}
+
 /** 한 판의 세계 (F-05~F-12). 같은 시드·통계·호가 모드면 같은 세계가 나온다 (같은 실행 환경 기준) */
 export interface GameWorld {
   /** 요청한 시드. 기록에는 이 값을 저장한다 */
@@ -154,6 +173,8 @@ export interface GameWorld {
   /** 코인별(id 순서) 캔들. 과거 구간 CANDLES.history개 + 본게임 CANDLES.game개 */
   candles: Candle[][];
   events: WorldEvent[];
+  /** 뉴스 기사, 보이는 시각 순서 */
+  news: NewsItem[];
   /** 폭락형이 없는 판은 null */
   crash: CrashPlan | null;
 }

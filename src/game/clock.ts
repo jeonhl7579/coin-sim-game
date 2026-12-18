@@ -8,9 +8,10 @@ import { SUBSTEPS } from '@/config/world';
  * - ready: 준비 상태. 판이 만들어졌고 아직 재생하지 않음 (일시정지로 시작, FR-11)
  * - playing: 재생 중
  * - paused: 일시정지 (직접·자동 모두. 칩 문구가 같다, D-98 ⑨)
- * - ended: 마지막 틱을 처리함
+ * - event: 이벤트 모달 중 (P-4). 재생·일시정지로 바뀌지 않고, 선택하거나 직접 주문을 마쳐야 재생으로 돌아간다
+ * - ended: 마지막 틱을 처리했거나 그만둠
  */
-export type ClockPhase = 'ready' | 'playing' | 'paused' | 'ended';
+export type ClockPhase = 'ready' | 'playing' | 'paused' | 'event' | 'ended';
 
 export interface ClockState {
   phase: ClockPhase;
@@ -64,4 +65,19 @@ export function advanceClock(clock: ClockState, elapsedMs: number, tickCount: nu
   }
   if (tick >= last) return { ...clock, phase: 'ended', tick: last, progress: 0 };
   return { ...clock, tick, progress };
+}
+
+/** 이벤트 모달 열기: 그 틱에서 멈추고 쌓인 진행을 버린다 (모달 뒤 남은 경과 시간은 쓰지 않음) */
+export function openEvent(clock: ClockState, tick: number): ClockState {
+  return { ...clock, phase: 'event', tick, progress: 0 };
+}
+
+/** 이벤트 모달 닫기: 원래 배속으로 재생. 모달 중이 아니면 그대로 */
+export function closeEvent(clock: ClockState): ClockState {
+  return clock.phase === 'event' ? { ...clock, phase: 'playing' } : clock;
+}
+
+/** 끝내기 (그만두기, P-6): 지금 틱에서 끝 상태로 */
+export function endClock(clock: ClockState): ClockState {
+  return clock.phase === 'ended' ? clock : { ...clock, phase: 'ended', progress: 0 };
 }

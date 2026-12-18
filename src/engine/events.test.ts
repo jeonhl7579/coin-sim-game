@@ -15,6 +15,7 @@ import { createCoins } from './coinFactory';
 import { createReturns } from './correlation';
 import {
   DEFAULT_EVENT_SETTINGS,
+  checkScheduleGap,
   createEvents,
   drawEvent,
   drawsPerEvent,
@@ -158,6 +159,26 @@ describe('splitShock, scaleShock', () => {
 
   it('10% 안팎에서는 단순 곱과 거의 같다', () => {
     expect(scaleShock(0.1, 0.8)).toBeCloseTo(0.0792, 4);
+  });
+});
+
+describe('checkScheduleGap (D-108)', () => {
+  it('최소 간격이 최대 시차보다 크면 통과한다', () => {
+    expect(() =>
+      checkScheduleGap(EVENT_SCHEDULE.minGap, [...PROPAGATION_FALLBACK.delay]),
+    ).not.toThrow();
+    expect(() => checkScheduleGap(4, [0.4, 0.3, 0.2, 0.1])).not.toThrow();
+  });
+
+  it('최소 간격이 최대 시차 이하면 오류', () => {
+    expect(() => checkScheduleGap(3, [0.4, 0.3, 0.2, 0.1])).toThrow(RangeError);
+    expect(() => checkScheduleGap(2, [0.4, 0.3, 0.2, 0.1])).toThrow(RangeError);
+  });
+
+  it('통계의 시차가 최소 간격 이상으로 길면 세계를 만들지 않는다', () => {
+    const delay = Array.from({ length: EVENT_SCHEDULE.minGap + 1 }, () => 1);
+    const long = { ...stats, propagation: { ...stats.propagation, delay } };
+    expect(() => createEvents(long, createCoins(long, 1), 1)).toThrow(RangeError);
   });
 });
 

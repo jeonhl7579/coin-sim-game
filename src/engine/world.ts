@@ -1,5 +1,5 @@
 // 세계 생성 (F-05~F-12, NFR-06). 통계 + 시드 → GameWorld.
-// 순서: 코인 → 수익률 뼈대 → 이벤트 → 코인별 캔들(이벤트 점프 반영) → 호가 모드 → 비정상 검사.
+// 순서: 코인 → 수익률 뼈대 → 이벤트 → 코인별 캔들(이벤트 점프 반영) → 호가 모드 → 뉴스 → 비정상 검사.
 // 비정상이면 요청한 시드에서 파생한 시드('retry:n')로 다시 만든다 (PROCESS 3장, PT-11).
 // 같은 시드면 같은 세계다. 같은 기기·브라우저에서는 비트 단위로 같다.
 // 기기가 다르면 Math.exp·log·cos 등의 마지막 자릿수가 달라(명세가 정확한 값을 정하지 않음, CPU마다 다름)
@@ -13,6 +13,7 @@ import { createCoins } from './coinFactory';
 import { createReturns } from './correlation';
 import { createEvents } from './events';
 import { fnv1a32, utf8Bytes } from './hash';
+import { createNews } from './news';
 import { createRng, deriveSeed } from './rng';
 import type { StatsFile } from './statsSchema';
 import type { Candle, GameWorld } from './types';
@@ -71,6 +72,7 @@ export function buildWorld(
     coins,
     candles,
     events,
+    news: createNews(plan.events, coins),
     crash: paths.crash,
   };
 }

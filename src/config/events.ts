@@ -92,3 +92,19 @@ export const PROPAGATION_FALLBACK = {
   strength: { p: readonly number[]; v: readonly number[] };
   opposite: number;
 };
+
+/**
+ * 이벤트 모달 (FEATURES 2장 선택지와 체결 가격)
+ * - newsOnlyLastCandles: 마지막 몇 캔들의 이벤트는 모달 없이 뉴스 피드로만 알린다 (확정, OVERVIEW 8장 #12)
+ */
+export const EVENT_MODAL = {
+  newsOnlyLastCandles: 10,
+} as const;
+
+/**
+ * 이벤트 선택지 (D-108)
+ * - buyCashRatio: [현금 30%로 추가 매수]의 비율. 수수료를 낼 수 있는 최대 주문 금액에 곱한다
+ */
+export const EVENT_CHOICE = {
+  buyCashRatio: 0.3,
+} as const;
