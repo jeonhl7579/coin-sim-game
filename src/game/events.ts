@@ -31,6 +31,16 @@ export interface ChoiceOutcome {
   state: TradeState;
 }
 
+/** 모달을 접은 채 재촉하기까지의 시간 (ms, PT-09) */
+export function eventNudgeMs(): number {
+  return EVENT_MODAL.nudgeMs;
+}
+
+/** [현금 30%로 추가 매수]의 비율 (0~1) */
+export function buyMoreRatio(): number {
+  return EVENT_CHOICE.buyCashRatio;
+}
+
 /** 이벤트가 일어나는 틱 (일시정지 시점) */
 export function eventTick(event: Pick<GameEvent, 'candle' | 'substep'>): number {
   return (event.candle - CANDLES.history) * SUBSTEPS + event.substep - 1;

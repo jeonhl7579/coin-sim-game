@@ -17,6 +17,7 @@ import {
   createGameState,
   createSession,
   eventFillCount,
+  eventImpact,
   holdingSummary,
   isValidSeed,
   lastClosedCandle,
@@ -396,6 +397,41 @@ describe('이벤트 모달 (P-4, D-108)', () => {
     // 모달이 아니면 선택지 없음
     expect(previewChoice(session, chosen.state, 'hold')).toBeNull();
     expect(chooseEvent(session, chosen.state, 'hold')).toBeNull();
+  });
+
+  it('영향 코인 줄: 처음 발생은 직전 세부 단계 대비 등락, 전파 대상은 반영 전(null)', () => {
+    const event = events.find((e) => e.propagation && !isNewsOnlyCandle(e.candle))!;
+    const coinId = event.sourceCoinId!;
+    const state = untilEvent(buyAll(started(), [coinId]), event.id);
+    const tick = eventTick(event);
+    expect(eventImpact(session, state)).toEqual([
+      {
+        coinId,
+        role: 'source',
+        change: event.pausePrices[coinId]! / priceAt(session, coinId, tick - 1) - 1,
+      },
+      ...event.propagation!.targets.map((t) => ({
+        coinId: t.coinId,
+        role: 'target',
+        change: null,
+      })),
+    ]);
+    expect(eventImpact(session, resumeEvent(state))).toEqual([]);
+  });
+
+  it('영향 코인 줄: 시장 전체 이벤트는 "시장 전체" 줄과 보유 코인만', () => {
+    const market = events.find((e) => e.scope === 'market' && !isNewsOnlyCandle(e.candle))!;
+    const state = untilEvent(buyAll(started(), [4, 1]), market.id);
+    const rows = eventImpact(session, state);
+    expect(rows.map((r) => [r.coinId, r.role])).toEqual([
+      [null, 'market'],
+      [1, 'market'],
+      [4, 'market'],
+    ]);
+    expect(rows[0]!.change).toBeNull();
+    expect(rows[1]!.change).toBe(
+      market.pausePrices[1]! / priceAt(session, 1, eventTick(market) - 1) - 1,
+    );
   });
 
   it('선택지가 실패하면 모달을 유지하고 상태는 그대로', () => {

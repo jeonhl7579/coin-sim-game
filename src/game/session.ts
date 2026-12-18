@@ -252,6 +252,43 @@ export function openEventOf(session: GameSession, state: GameState): WorldEvent 
   return state.event ? session.world.events[state.event.eventId]! : null;
 }
 
+/**
+ * 모달의 영향 코인 한 줄 (S-04a, D-108).
+ * - source: 처음 발생한 코인 / target: 전파 우려 코인 (결과와 관계없이)
+ * - market: 시장 전체 이벤트의 "시장 전체" 줄(coinId null)과 보유 코인
+ * change는 이벤트 직전 대비 등락 = 일시정지 가격 ÷ 직전 세부 단계 가격 − 1.
+ * 전파 대상은 아직 반영 전이라 null, "시장 전체" 줄도 null
+ */
+export interface ImpactRow {
+  coinId: number | null;
+  role: 'source' | 'target' | 'market';
+  change: number | null;
+}
+
+/** 모달의 영향 코인 줄. 모달 중이 아니면 빈 배열 */
+export function eventImpact(session: GameSession, state: GameState): ImpactRow[] {
+  const event = openEventOf(session, state);
+  if (!event) return [];
+  const tick = state.clock.tick;
+  const change = (coinId: number) =>
+    session.feed.price(coinId, tick) / session.feed.price(coinId, tick - 1) - 1;
+  if (event.scope === 'market') {
+    const held = state.trade.holdings.flatMap((h, coinId) =>
+      h.quantity > 0 ? [{ coinId, role: 'market' as const, change: change(coinId) }] : [],
+    );
+    return [{ coinId: null, role: 'market', change: null }, ...held];
+  }
+  const source = event.sourceCoinId!;
+  return [
+    { coinId: source, role: 'source', change: change(source) },
+    ...(event.propagation?.targets ?? []).map((t) => ({
+      coinId: t.coinId,
+      role: 'target' as const,
+      change: null,
+    })),
+  ];
+}
+
 /** 선택지를 넣어 본다 (미리보기). 모달 중이 아니면 null */
 export function previewChoice(
   session: GameSession,

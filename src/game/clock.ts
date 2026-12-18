@@ -43,9 +43,11 @@ export function pause(clock: ClockState): ClockState {
   return clock.phase === 'playing' ? { ...clock, phase: 'paused' } : clock;
 }
 
-/** 배속 변경. 끝난 판은 그대로 */
+/** 배속 변경. 끝난 판과 이벤트 모달 중(S-04a 배속 변경 불가)은 그대로 */
 export function setSpeed(clock: ClockState, speed: Speed): ClockState {
-  return clock.phase === 'ended' || clock.speed === speed ? clock : { ...clock, speed };
+  return clock.phase === 'ended' || clock.phase === 'event' || clock.speed === speed
+    ? clock
+    : { ...clock, speed };
 }
 
 /**
