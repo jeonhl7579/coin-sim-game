@@ -235,6 +235,19 @@ export function drawEvent(
   };
 }
 
+/**
+ * 설정 검사 (D-108): 이벤트 사이 최소 간격이 늦은 전파의 최대 시차보다 커야
+ * 같은 캔들에 이벤트·전파 도착이 겹치지 않는다. 최대 시차 = 통계 시차 비율 개수 − 1
+ */
+export function checkScheduleGap(minGap: number, delayWeights: readonly number[]): void {
+  const maxDelay = delayWeights.length - 1;
+  if (!(minGap > maxDelay)) {
+    throw new RangeError(
+      `events: 이벤트 최소 간격(${minGap})이 전파 최대 시차(${maxDelay})보다 커야 한다`,
+    );
+  }
+}
+
 /** 시드로 한 판의 이벤트와 코인별 점프를 만든다 */
 export function createEvents(
   stats: StatsFile,
@@ -242,9 +255,10 @@ export function createEvents(
   seed: number,
   settings: EventSettings = DEFAULT_EVENT_SETTINGS,
 ): EventPlan {
+  const prop = resolvePropagation(stats);
+  checkScheduleGap(EVENT_SCHEDULE.minGap, prop.delay);
   const rng = createRng(deriveSeed(seed, 'events'));
   const positions = scheduleEvents(rng);
-  const prop = resolvePropagation(stats);
   const jumps = coins.map(() => new Map<number, Jump[]>());
   const events = positions.map((k, id) => {
     const drawn = drawEvent(

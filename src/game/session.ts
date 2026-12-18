@@ -8,9 +8,17 @@ import { CANDLES, SUBSTEPS } from '@/config/world';
 import { createFeed, tickPosition, type Feed } from '@/engine/feed';
 import { loadStats } from '@/engine/loadStats';
 import type { StatsFile } from '@/engine/statsSchema';
-import type { Candle, GameWorld } from '@/engine/types';
+import type { Candle, GameWorld, NewsItem, WorldEvent } from '@/engine/types';
 import { generateWorld } from '@/engine/world';
-import { advanceClock, createClock, type ClockState } from './clock';
+import {
+  advanceClock,
+  closeEvent,
+  createClock,
+  endClock,
+  openEvent,
+  type ClockState,
+} from './clock';
+import { eventTick, needsModal, runChoice, type ChoiceOutcome, type EventChoice } from './events';
 import {
   cancelOrder,
   matchOrders,
@@ -40,12 +48,28 @@ export const SEED_MAX = 2 ** 32 - 1;
 export interface GameSession {
   world: GameWorld;
   feed: Feed;
+  /** 일시정지 틱 → 그 틱의 이벤트 (한 틱에 하나, D-108) */
+  eventsByTick: ReadonlyMap<number, WorldEvent>;
 }
+
+/** 모달로 뜬 이벤트 (P-4) */
+export interface OpenEvent {
+  eventId: number;
+  /** 모달을 열 때의 체결 수. 이번 이벤트에서 직접 주문으로 체결된 건수를 셀 때 쓴다 */
+  fillsAtOpen: number;
+}
+
+/** 판이 끝난 이유: 마지막 캔들까지 / 도중에 그만둠 (P-5, P-6) */
+export type EndReason = 'complete' | 'quit';
 
 /** 한 판에서 바뀌는 것 */
 export interface GameState {
   clock: ClockState;
   trade: TradeState;
+  /** 모달 중인 이벤트 (시계가 'event'일 때만) */
+  event: OpenEvent | null;
+  /** 끝났으면 이유, 아니면 null */
+  endReason: EndReason | null;
 }
 
 /** 주문 입력 (F-16, F-17). 시장가 매수는 금액, 나머지는 수량 (D-98 ②) */
@@ -87,12 +111,18 @@ export function createSession(
 ): GameSession {
   if (!isValidSeed(seed)) throw new RangeError(`session: 시드는 0~${SEED_MAX}의 정수 (${seed})`);
   const world = generateWorld(stats, seed, priceTick);
-  return { world, feed: createFeed(world) };
+  const eventsByTick = new Map(world.events.map((e) => [eventTick(e), e] as const));
+  return { world, feed: createFeed(world), eventsByTick };
 }
 
 /** 준비 상태의 새 판: 시작 자금, 보유 없음, 시계 −1 */
 export function createGameState(session: GameSession): GameState {
-  return { clock: createClock(), trade: createTradeState(session.world.coins.length) };
+  return {
+    clock: createClock(),
+    trade: createTradeState(session.world.coins.length),
+    event: null,
+    endReason: null,
+  };
 }
 
 /** 그 틱의 현재가. 준비 상태(−1)는 과거 구간의 마지막 종가 (D-98 ①) */
@@ -188,7 +218,8 @@ export function totalReturnOf(session: GameSession, state: GameState): number {
 }
 
 /**
- * 경과 시간만큼 진행한다 (P-3): 지나간 틱마다 그 세부 단계 가격으로 지정가를 판정하고,
+ * 경과 시간만큼 진행한다 (P-3): 지나간 틱마다 그 세부 단계 가격으로 지정가를 판정하고 이벤트를 확인한다.
+ * 모달을 띄울 이벤트면 그 틱에서 멈추고 'event' 상태가 된다. 남은 경과 시간은 버린다 (P-4).
  * 마지막 틱을 지나면 판 끝 정산(남은 지정가 취소, 묶인 현금 반환, P-5)을 한다.
  * 재생 중이 아니면 그대로 돌려준다
  */
@@ -198,9 +229,93 @@ export function stepGame(session: GameSession, state: GameState, elapsedMs: numb
   let trade = state.trade;
   for (let tick = state.clock.tick + 1; tick <= clock.tick; tick += 1) {
     trade = matchOrders(trade, tick, (coinId) => session.feed.price(coinId, tick)).state;
+    const event = session.eventsByTick.get(tick);
+    if (event && needsModal(event, trade)) {
+      return {
+        clock: openEvent(clock, tick),
+        trade,
+        event: { eventId: event.id, fillsAtOpen: trade.fills.length },
+        endReason: null,
+      };
+    }
   }
-  if (clock.phase === 'ended') trade = settleOrders(trade);
-  return { clock, trade };
+  if (clock.phase === 'ended') {
+    return { clock, trade: settleOrders(trade), event: null, endReason: 'complete' };
+  }
+  return { ...state, clock, trade };
+}
+
+// ── 이벤트 모달 (P-4, FEATURES 2장, D-108) ─────────────────
+
+/** 모달 중인 이벤트. 아니면 null */
+export function openEventOf(session: GameSession, state: GameState): WorldEvent | null {
+  return state.event ? session.world.events[state.event.eventId]! : null;
+}
+
+/** 선택지를 넣어 본다 (미리보기). 모달 중이 아니면 null */
+export function previewChoice(
+  session: GameSession,
+  state: GameState,
+  choice: EventChoice,
+): ChoiceOutcome | null {
+  const event = openEventOf(session, state);
+  if (!event) return null;
+  return runChoice(event, state.trade, choice, marketView(session, state.clock.tick));
+}
+
+/**
+ * 선택지 실행: 성공하면 체결하고 원래 배속으로 재생, 실패하면 모달을 유지한다 (상태 그대로).
+ * 모달 중이 아니면 null
+ */
+export function chooseEvent(
+  session: GameSession,
+  state: GameState,
+  choice: EventChoice,
+): { state: GameState; outcome: ChoiceOutcome } | null {
+  const outcome = previewChoice(session, state, choice);
+  if (!outcome) return null;
+  if (!outcome.ok) return { state, outcome };
+  return { state: resumeEvent({ ...state, trade: outcome.state }), outcome };
+}
+
+/** [주문 완료하고 재개] (직접 주문을 마침): 원래 배속으로 재생. 모달 중이 아니면 그대로 */
+export function resumeEvent(state: GameState): GameState {
+  if (!state.event) return state;
+  return { ...state, clock: closeEvent(state.clock), event: null };
+}
+
+/** 이번 이벤트에서 직접 주문으로 체결된 건수 (S-04b 안내 줄). 모달 중이 아니면 0 */
+export function eventFillCount(state: GameState): number {
+  return state.event ? state.trade.fills.length - state.event.fillsAtOpen : 0;
+}
+
+/**
+ * 그만두기 (P-6): 남은 지정가를 취소하고 묶인 현금을 돌려준 뒤 끝낸다.
+ * 평가는 지금 틱의 가격 (이벤트 모달 중이면 일시정지 가격, 준비 상태면 과거 구간 마지막 종가). 끝난 판은 그대로
+ */
+export function quitGame(state: GameState): GameState {
+  if (state.clock.phase === 'ended') return state;
+  return {
+    clock: endClock(state.clock),
+    trade: settleOrders(state.trade),
+    event: null,
+    endReason: 'quit',
+  };
+}
+
+// ── 뉴스 피드 (F-36) ────────────────────────────────────
+
+/** 기사가 보이는 틱 */
+export function newsTick(item: Pick<NewsItem, 'candle' | 'substep'>): number {
+  return eventTick(item);
+}
+
+/** 그 틱까지 보이는 기사 수. 기사는 보이는 시각 순서라 앞에서부터 이만큼이 피드에 있다 */
+export function visibleNewsCount(session: GameSession, tick: number): number {
+  const { news } = session.world;
+  let count = 0;
+  while (count < news.length && newsTick(news[count]!) <= tick) count += 1;
+  return count;
 }
 
 /**
