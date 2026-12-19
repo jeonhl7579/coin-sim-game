@@ -11,14 +11,14 @@ import {
 import styles from './TopBar.module.css';
 
 // S-04 상단바 (TopBar): 로고, 게임 시각, 진행 막대, 재생 조작, 총자산.
-// 준비 상태는 재생 조작 자리에 주 동작 [▶ 재생]과 안내를 둔다. [그만두기]는 S-04b와 함께 6단계에 (D-103).
+// 준비 상태는 재생 조작 자리에 주 동작 [▶ 재생]과 안내를 둔다. 오른쪽 끝 [그만두기]는 확인 창(S-04b)을 연다.
 // 이벤트 모달 중: 일시정지 칩, 배속 잠김. 시트를 접은 채 [▶]를 누르면 store가 시트를 다시 펼친다 (선택 유도).
 // highlight: 이벤트가 뜰 때 시트가 들어오기 전까지 테두리를 강조색으로 (S-04 연출)
 const SPEEDS: readonly Speed[] = [1, 2, 3];
 
 export function TopBar({ highlight = false }: { highlight?: boolean }) {
   const phase = useClockPhase();
-  const { play, pause, setSpeed } = useGameActions();
+  const { play, pause, setSpeed, requestQuit } = useGameActions();
   const speed = useSpeed();
   const time = useGameTimeText();
   const progress = useProgress();
@@ -89,6 +89,12 @@ export function TopBar({ highlight = false }: { highlight?: boolean }) {
         </>
       )}
       <TotalAsset />
+      {/* 그만두기 (S-04b): 끝난 판에서는 숨긴다 */}
+      {phase !== 'ended' && (
+        <button type="button" className="cs-btn cs-btn--quiet body" onClick={requestQuit}>
+          그만두기
+        </button>
+      )}
     </header>
   );
 }

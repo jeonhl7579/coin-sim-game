@@ -97,6 +97,8 @@ interface GameStoreState {
   eventCollapsed: boolean;
   /** 접은 채 [재생]을 눌러 시트를 펼쳤는지 ("선택지를 골라야 다시 재생돼요." 안내). 새 이벤트마다 지운다 */
   eventPrompted: boolean;
+  /** 그만두기 확인 창(S-04b)이 열렸는지. 상단바 [그만두기]와 뒤로 가기 차단이 함께 쓴다 */
+  quitOpen: boolean;
 }
 
 const initialState: GameStoreState = {
@@ -108,6 +110,7 @@ const initialState: GameStoreState = {
   instantLimitPlaced: false,
   eventCollapsed: false,
   eventPrompted: false,
+  quitOpen: false,
 };
 
 /** 모달을 끝낸 방법 (재개 토스트 제목). 액션이 상태를 바꾸기 직전에 적고 체결 구독이 읽는다 */
@@ -291,10 +294,24 @@ const actions = {
     useGameStore.setState({ eventCollapsed: collapsed });
   },
 
+  /** 그만두기 확인 창 열기 (P-6): 재생 중이면 일시정지한다. 이벤트 모달 중이면 그대로. 끝난 판이면 열지 않는다 */
+  requestQuit: (): void => {
+    const { game } = useGameStore.getState();
+    if (!game || game.clock.phase === 'ended') return;
+    stopTimer();
+    useGameStore.setState({ game: { ...game, clock: pauseClock(game.clock) }, quitOpen: true });
+  },
+
+  /** [계속하기]: 확인 창을 닫는다. 일시정지(또는 이벤트 모달) 상태 그대로 */
+  cancelQuit: (): void => {
+    useGameStore.setState({ quitOpen: false });
+  },
+
   /** 그만두기 (P-6, S-04b): 그 시점 가격으로 정산하고 끝낸다. 결과 화면 이동은 PlayPage가 한다 */
   quitGame: (): void => {
     stopTimer();
     updateGame((game) => quitGameState(game));
+    useGameStore.setState({ quitOpen: false });
   },
 
   selectCoin: (coinId: number): void => {
@@ -769,6 +786,11 @@ export function useChoicePreview(choice: EventChoice): ChoicePreviewView | null 
       };
     }),
   );
+}
+
+/** 그만두기 확인 창이 열렸는지 */
+export function useQuitOpen(): boolean {
+  return useGameStore((s) => s.quitOpen);
 }
 
 /** 판이 끝난 이유 (임시 결과의 "중도 종료"). 끝나지 않았거나 판이 없으면 null */

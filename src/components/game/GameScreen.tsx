@@ -5,6 +5,7 @@ import {
   useEventCollapsed,
   useGameActions,
   useOpenEvent,
+  useQuitOpen,
   useSelectedCoin,
 } from '@/store/gameStore';
 import { HoldingsPanel, NewsPanel, PendingOrdersPanel } from './BottomRow';
@@ -15,6 +16,7 @@ import { EventStrip } from './EventStrip';
 import { FillToasts } from './FillToasts';
 import { OrderPanel } from './OrderPanel';
 import { PriceChart } from './PriceChart';
+import { QuitDialog } from './QuitDialog';
 import { ReadyIntro } from './ReadyIntro';
 import { TopBar } from './TopBar';
 import styles from './GameScreen.module.css';
@@ -53,9 +55,10 @@ export function GameScreen() {
   const { setEventCollapsed } = useGameActions();
   const entry = useEventEntry(event?.id ?? null);
   const sheetOpen = event !== null && !collapsed && entry !== 'highlight';
+  const quitOpen = useQuitOpen();
   return (
     <>
-      <div className={styles.screen} inert={intro}>
+      <div className={styles.screen} inert={intro || quitOpen}>
         <TopBar highlight={entry === 'highlight' || entry === 'sheet'} />
         <div className={styles.body}>
           <CoinStrip />
@@ -84,6 +87,7 @@ export function GameScreen() {
         <FillToasts />
       </div>
       {intro && <ReadyIntro onClose={() => setIntroOpen(false)} />}
+      {quitOpen && <QuitDialog />}
     </>
   );
 }
