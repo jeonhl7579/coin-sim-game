@@ -3,18 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '@tests/fixtures/stats.small.json';
 import { loadGameStatsMock } from '@tests/statsMock';
 import type { StatsFile } from '@/engine/statsSchema';
+import { eventTick } from '@/game/events';
+import { createSession } from '@/game/session';
 import {
   getChartCandles,
   subscribeCandles,
+  useChoicePreview,
   useClockPhase,
   useCoinChange,
   useCoinPriceText,
   useCoins,
+  useEndReason,
+  useEventCollapsed,
+  useEventFillCount,
   useGameActions,
   type GameActions,
   useGameError,
   useGameStatus,
   useHolding,
+  useNewsRows,
+  useOpenEvent,
   useSpeed,
   useTick,
   useTotalAssetText,
@@ -236,5 +244,168 @@ describe('차트 구독 (D-28)', () => {
     listener.mockClear();
     run(() => vi.advanceTimersByTime(3_000));
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe('이벤트 모달 (S-04a, P-4)', () => {
+  // 시드 7: 이벤트 0은 코인 6에서 처음 발생(틱 592), 즉시 전파 대상 0·1·4·5·7
+  const world = createSession(fixture, 7, 'none').world;
+  const first = world.events[0]!;
+  const source = first.sourceCoinId!;
+
+  /** 코인을 사고 3배속으로 첫 이벤트까지 진행 */
+  async function toFirstEvent(buy: Record<number, number>) {
+    await start('7');
+    for (const [coinId, amount] of Object.entries(buy)) {
+      expect(actions.placeOrder({ type: 'marketBuy', coinId: Number(coinId), amount }).ok).toBe(
+        true,
+      );
+    }
+    run(() => actions.setSpeed(3));
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(601_000));
+  }
+
+  function phase() {
+    return renderHook(() => useClockPhase()).result.current;
+  }
+
+  it('보유 코인에 이벤트가 오면 그 틱에서 멈추고 타이머를 멈춘다. 시트는 펼친 상태', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    expect(phase()).toBe('event');
+    expect(tick()).toBe(eventTick(first));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(renderHook(() => useEventCollapsed()).result.current).toBe(false);
+  });
+
+  it('모달 내용: 기사, 처음 발생 코인의 등락, 전파 우려 코인은 아직 반영 전. 같은 객체', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    const view = renderHook(() => useOpenEvent());
+    const event = view.result.current!;
+    expect(event).toMatchObject({ id: first.id, scope: 'coin', sourceCoinId: source });
+    expect(event.title).toBe(world.news.find((n) => n.eventId === first.id)!.title);
+    expect(event.body).toContain(world.coins[source]!.name);
+    expect(event.rows[0]).toMatchObject({ coinId: source, role: 'source' });
+    expect(event.rows[0]!.change!.direction).toBe(first.direction);
+    expect(event.rows.slice(1).map((r) => [r.coinId, r.role, r.change])).toEqual(
+      first.propagation!.targets.map((t) => [t.coinId, 'target', null]),
+    );
+    view.rerender();
+    expect(view.result.current).toBe(event);
+  });
+
+  it('모달 중에는 배속을 바꿀 수 없고, 접은 채 재생을 누르면 시트를 펼친다', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    run(() => actions.setSpeed(1));
+    expect(renderHook(() => useSpeed()).result.current).toBe(3);
+    expect(actions.play()).toBe(false);
+    run(() => actions.setEventCollapsed(true));
+    expect(renderHook(() => useEventCollapsed()).result.current).toBe(true);
+    let expanded = false;
+    run(() => {
+      expanded = actions.play();
+    });
+    expect(expanded).toBe(true);
+    expect(renderHook(() => useEventCollapsed()).result.current).toBe(false);
+    expect(phase()).toBe('event');
+  });
+
+  it('선택지: 미리보기와 같이 체결하고 원래 배속으로 다시 재생한다', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    const preview = renderHook(() => useChoicePreview('sellAll')).result.current!;
+    expect(preview).toMatchObject({ ok: true, reason: null, count: 1 });
+    expect(preview.firstTicker).toBe(world.coins[source]!.ticker);
+    let result = null as ReturnType<GameActions['chooseEvent']>;
+    run(() => {
+      result = actions.chooseEvent('sellAll');
+    });
+    expect(result).toEqual({ ok: true, reason: null, fills: 1 });
+    expect(renderHook(() => useHolding(source)).result.current.quantity).toBe(0);
+    expect(phase()).toBe('playing');
+    expect(renderHook(() => useSpeed()).result.current).toBe(3);
+    run(() => vi.advanceTimersByTime(1_000));
+    expect(tick()).toBeGreaterThan(eventTick(first));
+  });
+
+  it('선택지가 실패하면 모달을 유지하고 이유를 돌려준다', async () => {
+    // 전파 대상만 조금 보유: 절반이면 최소 주문 금액 미만
+    const target = first.propagation!.targets[0]!.coinId;
+    await toFirstEvent({ [target]: 6_000 });
+    expect(phase()).toBe('event');
+    expect(renderHook(() => useChoicePreview('sellHalf')).result.current).toMatchObject({
+      ok: false,
+      reason: 'belowMinimum',
+    });
+    let result = null as ReturnType<GameActions['chooseEvent']>;
+    run(() => {
+      result = actions.chooseEvent('sellHalf');
+    });
+    expect(result).toEqual({ ok: false, reason: 'belowMinimum', fills: 0 });
+    expect(phase()).toBe('event');
+  });
+
+  it('직접 주문은 모달 안에서 체결되고 건수를 센다. [주문 완료하고 재개]로 다시 재생', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    const fills = renderHook(() => useEventFillCount());
+    expect(fills.result.current).toBe(0);
+    run(() => {
+      actions.placeOrder({ type: 'marketBuy', coinId: 2, amount: 100_000 });
+    });
+    fills.rerender();
+    expect(fills.result.current).toBe(1);
+    run(() => actions.resumeEvent());
+    expect(phase()).toBe('playing');
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('그만두면 끝나고 종료 이유가 남는다 (S-04b)', async () => {
+    await toFirstEvent({ [source]: 1_000_000 });
+    expect(renderHook(() => useEndReason()).result.current).toBeNull();
+    run(() => actions.quitGame());
+    expect(phase()).toBe('ended');
+    expect(renderHook(() => useEndReason()).result.current).toBe('quit');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('모달이 아니면 접기·선택지는 아무것도 하지 않는다', async () => {
+    await start('7');
+    run(() => actions.setEventCollapsed(true));
+    expect(renderHook(() => useEventCollapsed()).result.current).toBe(false);
+    expect(actions.chooseEvent('hold')).toBeNull();
+    expect(renderHook(() => useOpenEvent()).result.current).toBeNull();
+    expect(renderHook(() => useChoicePreview('hold')).result.current).toBeNull();
+  });
+});
+
+describe('뉴스 피드 (F-36)', () => {
+  const world = createSession(fixture, 7, 'none').world;
+
+  it('보이는 시각이 지난 기사만, 최신이 위. 칩은 티커 또는 "시장"', async () => {
+    await start('7');
+    const rows = renderHook(() => useNewsRows());
+    expect(rows.result.current).toHaveLength(0);
+    run(() => actions.setSpeed(3));
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(601_000));
+    rows.rerender();
+    const all = rows.result.current;
+    expect(all).toHaveLength(world.news.length);
+    expect(all.map((r) => r.id)).toEqual(world.news.map((n) => n.id).reverse());
+    const market = all.find((r) => r.coinId === null)!;
+    expect(market.chip).toBe('시장');
+    const coin = all.find((r) => r.coinId !== null)!;
+    expect(coin.chip).toBe(world.coins[coin.coinId!]!.ticker);
+    expect(all[0]!.time).toMatch(/^D\+\d+ \d{2}:\d{2}$/);
+  });
+
+  it('기사 수가 그대로면 같은 배열 (틱마다 다시 만들지 않음)', async () => {
+    await start('7');
+    const rows = renderHook(() => useNewsRows());
+    const before = rows.result.current;
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(3_000));
+    rows.rerender();
+    expect(tick()).toBeGreaterThan(0);
+    expect(rows.result.current).toBe(before);
   });
 });

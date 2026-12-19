@@ -164,6 +164,61 @@ describe('판 끝 (D-98 ⑤)', () => {
   });
 });
 
+describe('뒤로 가기 막기 (S-04b)', () => {
+  function renderFromMain() {
+    router = createMemoryRouter(
+      [
+        { path: '/', element: <p>메인 화면</p> },
+        { path: '/play', element: <PlayPage /> },
+        { path: '/result/:recordId', element: <ResultPage /> },
+      ],
+      { initialEntries: ['/', '/play?seed=7'], initialIndex: 1 },
+    );
+    render(<RouterProvider router={router} />);
+  }
+  const dialog = () => screen.getByRole('alertdialog', { name: '게임을 그만둘까요?' });
+
+  it('재생 중 뒤로 가면 막고 확인 창. [계속하기]면 그대로, [그만두기]면 중도 종료 결과로', async () => {
+    renderFromMain();
+    await screen.findByRole('list', { name: '코인 목록' });
+    run(() => screen.getByRole('button', { name: '차트 먼저 보기' }).click());
+    run(() => actions.play());
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/play');
+    expect(dialog()).toBeInTheDocument();
+    expect(phase()).toBe('paused');
+
+    run(() => within(dialog()).getByRole('button', { name: '계속하기' }).click());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/play');
+
+    await act(() => router.navigate(-1));
+    run(() => within(dialog()).getByRole('button', { name: '그만두기' }).click());
+    await screen.findByRole('heading', { name: '판이 끝났어요' });
+    expect(router.state.location.pathname).toBe('/result/latest');
+    expect(screen.getByText(/^중도 종료 · \d+\/600 캔들$/)).toBeInTheDocument();
+  });
+
+  it('준비 상태도 막는다 (PROCESS 3장). 그만두면 중도 종료 · 0/600 캔들', async () => {
+    renderFromMain();
+    await screen.findByRole('list', { name: '코인 목록' });
+    expect(phase()).toBe('ready');
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/play');
+    run(() => within(dialog()).getByRole('button', { name: '그만두기' }).click());
+    await screen.findByRole('heading', { name: '판이 끝났어요' });
+    expect(screen.getByText('중도 종료 · 0/600 캔들')).toBeInTheDocument();
+  });
+
+  it('로딩 화면(카드 공개)에서는 막지 않는다 (확인 창을 그릴 화면이 없음)', async () => {
+    renderFromMain();
+    await act(() => actions.startGame({ seed: '7', tick: null }));
+    expect(screen.queryByRole('list', { name: '코인 목록' })).not.toBeInTheDocument();
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/');
+  });
+});
+
 describe('임시 결과', () => {
   it('끝난 판이 없으면 [메인]만', () => {
     router = createMemoryRouter([{ path: '/result/:recordId', element: <ResultPage /> }], {

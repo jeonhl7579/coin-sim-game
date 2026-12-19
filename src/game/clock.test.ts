@@ -101,6 +101,8 @@ describe('이벤트 모달과 끝내기 (P-4, P-6)', () => {
     expect(play(event)).toBe(event);
     expect(pause(event)).toBe(event);
     expect(advanceClock(event, 10_000, TICKS)).toBe(event);
+    // 모달 중에는 배속을 바꿀 수 없다 (S-04a)
+    expect(setSpeed(event, 1)).toBe(event);
   });
 
   it('모달을 닫으면 원래 배속으로 재생, 모달이 아니면 그대로', () => {

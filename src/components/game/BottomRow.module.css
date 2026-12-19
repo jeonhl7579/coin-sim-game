@@ -50,3 +50,10 @@
   display: flex;
   flex-direction: column;
 }
+/* 시장 기사: 고를 코인이 없어 누를 수 없는 줄 (모양은 같게) */
+.still:global(.cs-news) {
+  cursor: default;
+}
+.still:global(.cs-news):hover {
+  border-top-color: var(--line);
+}
