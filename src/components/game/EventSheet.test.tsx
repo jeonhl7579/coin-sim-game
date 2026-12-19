@@ -8,6 +8,7 @@ import {
   useOpenEvent,
   type GameActions,
 } from '@/store/gameStore';
+import { stubFrames } from '@tests/frames';
 import { GameScreen } from './GameScreen';
 
 // 고정 통계(tests/fixtures)의 시드 7: 첫 이벤트는 코인 6에서 처음 발생(틱 592), 즉시 전파 대상 0·1·4·5·7.
@@ -19,6 +20,7 @@ const ticker = (coinId: number) => renderHook(() => useCoins()).result.current[c
 const openEvent = () => renderHook(() => useOpenEvent()).result.current!;
 
 let actions: GameActions;
+let frames: ReturnType<typeof stubFrames>;
 
 function run(fn: () => void): void {
   void act(fn);
@@ -33,7 +35,7 @@ async function toEvent(buy: Record<number, number>) {
   render(<GameScreen />);
   run(() => screen.getByRole('button', { name: '차트 먼저 보기' }).click());
   run(() => actions.play());
-  run(() => vi.advanceTimersByTime(200_000));
+  frames.elapse(200_000);
 }
 
 /** 시트 등장까지 */
@@ -48,19 +50,15 @@ const click = (name: string | RegExp, scope: Pick<typeof screen, 'getByRole'> = 
 
 beforeEach(() => {
   actions = renderHook(() => useGameActions()).result.current;
+  frames = stubFrames();
   vi.useFakeTimers({
-    toFake: [
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'performance',
-      'setTimeout',
-      'clearTimeout',
-    ],
+    toFake: ['setTimeout', 'clearTimeout'],
   });
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -209,7 +207,7 @@ describe('S-04a 시장 전체 이벤트', () => {
     render(<GameScreen />);
     run(() => screen.getByRole('button', { name: '차트 먼저 보기' }).click());
     run(() => actions.play());
-    run(() => vi.advanceTimersByTime(1_200_000));
+    frames.elapse(1_200_000);
     expect(phase()).toBe('event');
     enter();
     const s = within(sheet());

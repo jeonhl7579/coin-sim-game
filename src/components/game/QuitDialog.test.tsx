@@ -1,12 +1,14 @@
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useClockPhase, useEndReason, useGameActions, type GameActions } from '@/store/gameStore';
+import { stubFrames } from '@tests/frames';
 import { GameScreen } from './GameScreen';
 
 // 고정 통계 시드 7: 첫 이벤트는 코인 6에서 처음 발생(틱 592)
 const SOURCE = 6;
 
 let actions: GameActions;
+let frames: ReturnType<typeof stubFrames>;
 
 function run(fn: () => void): void {
   void act(fn);
@@ -26,19 +28,15 @@ async function renderGame(buy: Record<number, number> = {}) {
 
 beforeEach(() => {
   actions = renderHook(() => useGameActions()).result.current;
+  frames = stubFrames();
   vi.useFakeTimers({
-    toFake: [
-      'requestAnimationFrame',
-      'cancelAnimationFrame',
-      'performance',
-      'setTimeout',
-      'clearTimeout',
-    ],
+    toFake: ['setTimeout', 'clearTimeout'],
   });
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -47,7 +45,7 @@ describe('S-04b 그만두기 확인 창', () => {
   it('상단바 [그만두기]: 일시정지하고 창을 연다. 뒤 화면은 막고 [계속하기]에 포커스', async () => {
     await renderGame();
     run(() => actions.play());
-    run(() => vi.advanceTimersByTime(3_000));
+    frames.elapse(3_000);
     run(() => screen.getByRole('button', { name: '그만두기' }).click());
     expect(phase()).toBe('paused');
     expect(dialog()).toBeInTheDocument();
@@ -87,7 +85,7 @@ describe('S-04b 그만두기 확인 창', () => {
   it('이벤트 모달 위: 선택지 미적용 안내, 이미 체결된 직접 주문 건수, [계속하기 (이벤트로)]', async () => {
     await renderGame({ [SOURCE]: 1_000_000 });
     run(() => actions.play());
-    run(() => vi.advanceTimersByTime(200_000));
+    frames.elapse(200_000);
     run(() => vi.advanceTimersByTime(1_000));
     expect(phase()).toBe('event');
     actions.placeOrder({ type: 'marketBuy', coinId: 2, amount: 100_000 });
