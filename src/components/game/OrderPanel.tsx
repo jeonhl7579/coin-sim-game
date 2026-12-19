@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { OrderAction } from '@/game/session';
 import {
   useClockPhase,
@@ -9,11 +9,13 @@ import {
   useOrderCapacityText,
   useOrderPreview,
 } from '@/store/gameStore';
+import styles from './OrderPanel.module.css';
 
 // S-04 주문 패널 (F-16, F-17, F-29, OrderPanel). 위에서부터 매수·매도와 시장가·지정가 / 가격 / 수량(또는 금액)과 비율 /
 // 주문 금액·수수료·주문 가능 / 주문 버튼과 이유. 시장가 매수는 수량 대신 금액(원)을 넣는다 (D-98 ②).
 // 넣을 수 있는지와 금액은 game이 주문을 넣어 본 결과(useOrderPreview)로 보이고, 화면은 문구만 고른다 (D-103 ⑥).
 // 코인을 바꾸면 GameScreen이 이 패널을 새로 만들어 입력이 비워진다.
+// 이벤트 모달 중에는 바깥 패널을 잠그고, 시트 안의 직접 주문(embedded)에서만 주문한다 (S-04a, D-108).
 
 type Side = 'buy' | 'sell';
 type OrderType = 'market' | 'limit';
@@ -26,7 +28,7 @@ function parse(text: string): number {
   return cleaned === '' ? Number.NaN : Number(cleaned);
 }
 
-export function OrderPanel({ coinId }: { coinId: number }) {
+export function OrderPanel({ coinId, embedded = false }: { coinId: number; embedded?: boolean }) {
   const ticker = useCoins()[coinId]?.ticker ?? '';
   const phase = useClockPhase();
   const currentPrice = useCoinPriceText(coinId);
@@ -37,6 +39,7 @@ export function OrderPanel({ coinId }: { coinId: number }) {
   const [priceText, setPriceText] = useState('');
   const [sizeText, setSizeText] = useState('');
   const capacity = useOrderCapacityText(coinId, side);
+  const sizeId = useId();
 
   const byAmount = side === 'buy' && type === 'market';
   const action: OrderAction =
@@ -46,8 +49,13 @@ export function OrderPanel({ coinId }: { coinId: number }) {
         ? { type: 'marketBuy', coinId, amount: parse(sizeText) }
         : { type: 'marketSell', coinId, quantity: parse(sizeText) };
   const preview = useOrderPreview(action);
-  const ended = phase === 'ended' || phase === null;
-  const reason = ended || !preview || preview.ok ? null : reasonText();
+  const locked = phase === 'event' && !embedded;
+  const ended = phase === 'ended' || phase === null || locked;
+  const reason = locked
+    ? '이벤트 창에서만 주문할 수 있어요.'
+    : ended || !preview || preview.ok
+      ? null
+      : reasonText();
 
   function reasonText(): string {
     if (!preview) return '';
@@ -101,7 +109,7 @@ export function OrderPanel({ coinId }: { coinId: number }) {
   }
 
   return (
-    <section className="cs-order" aria-label="주문">
+    <section className={`cs-order${embedded ? ` ${styles.embedded}` : ''}`} aria-label="주문">
       <div className="cs-order__row">
         <span className="cs-seg cs-seg--trade" role="group" aria-label="주문 종류">
           {(['buy', 'sell'] as const).map((s) => (
@@ -152,7 +160,7 @@ export function OrderPanel({ coinId }: { coinId: number }) {
 
       <div className="cs-field">
         <div className="cs-order__labelrow">
-          <label htmlFor="order-size" className="cs-field__label label">
+          <label htmlFor={sizeId} className="cs-field__label label">
             {byAmount ? '금액' : '수량'}
           </label>
           <span className="cs-seg" role="group" aria-label="비율">
@@ -173,7 +181,7 @@ export function OrderPanel({ coinId }: { coinId: number }) {
           className={`cs-input${ended ? ' is-disabled' : ''}${sizeInvalid ? ' is-invalid' : ''}`}
         >
           <input
-            id="order-size"
+            id={sizeId}
             className="num"
             inputMode="decimal"
             value={sizeText}

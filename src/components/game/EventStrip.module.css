@@ -1,0 +1,11 @@
+/* 접은 띠: 차트 박스 안 맨 위, 누르면 펼친다 */
+.strip {
+  cursor: pointer;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

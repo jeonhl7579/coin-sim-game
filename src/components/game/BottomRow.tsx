@@ -82,7 +82,9 @@ function HoldingRow({ coinId }: { coinId: number }) {
 export function PendingOrdersPanel() {
   const rows = useOrderRows();
   const { placeOrder } = useGameActions();
-  const ended = useClockPhase() === 'ended';
+  const phase = useClockPhase();
+  // 이벤트 모달 중 취소는 시트 안 직접 주문에서만 (D-108)
+  const locked = phase === 'ended' || phase === 'event';
   return (
     <section className={styles.panel} aria-label="대기 중인 지정가">
       <h2 className={`heading ${styles.title}`}>대기 중인 지정가</h2>
@@ -99,7 +101,7 @@ export function PendingOrdersPanel() {
               <button
                 type="button"
                 className="cs-btn cs-btn--quiet body-strong"
-                disabled={ended}
+                disabled={locked}
                 aria-label={`${row.what} 취소`}
                 onClick={() => placeOrder({ type: 'cancel', orderId: row.id })}
               >

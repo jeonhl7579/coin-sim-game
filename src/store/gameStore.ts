@@ -95,6 +95,8 @@ interface GameStoreState {
   instantLimitPlaced: boolean;
   /** 이벤트 모달(시트)을 접었는지 (S-04a). 새 이벤트가 뜨면 펼친 상태로 시작한다 */
   eventCollapsed: boolean;
+  /** 접은 채 [재생]을 눌러 시트를 펼쳤는지 ("선택지를 골라야 다시 재생돼요." 안내). 새 이벤트마다 지운다 */
+  eventPrompted: boolean;
 }
 
 const initialState: GameStoreState = {
@@ -105,7 +107,11 @@ const initialState: GameStoreState = {
   selectedCoin: 0,
   instantLimitPlaced: false,
   eventCollapsed: false,
+  eventPrompted: false,
 };
+
+/** 모달을 끝낸 방법 (재개 토스트 제목). 액션이 상태를 바꾸기 직전에 적고 체결 구독이 읽는다 */
+let resumedBy: 'choice' | 'direct' = 'choice';
 
 const useGameStore = create<GameStoreState>()(() => initialState);
 
@@ -129,8 +135,9 @@ function onFrame(now: number): void {
   lastTime = now;
   const next = stepGame(session, game, elapsed);
   // 이벤트 모달이 뜨면 시트를 펼친 상태로 (set은 한 번)
-  if (next.clock.phase === 'event') useGameStore.setState({ game: next, eventCollapsed: false });
-  else if (next !== game) useGameStore.setState({ game: next });
+  if (next.clock.phase === 'event') {
+    useGameStore.setState({ game: next, eventCollapsed: false, eventPrompted: false });
+  } else if (next !== game) useGameStore.setState({ game: next });
   if (next.clock.phase === 'playing') frame = requestAnimationFrame(onFrame);
   else lastTime = null;
 }
@@ -222,7 +229,7 @@ const actions = {
     const { game, eventCollapsed } = useGameStore.getState();
     if (game?.clock.phase === 'event') {
       if (!eventCollapsed) return false;
-      useGameStore.setState({ eventCollapsed: false });
+      useGameStore.setState({ eventCollapsed: false, eventPrompted: true });
       return true;
     }
     updateGame((g) => ({ ...g, clock: playClock(g.clock) }));
@@ -265,6 +272,7 @@ const actions = {
     if (!chosen) return null;
     const { outcome } = chosen;
     if (!outcome.ok) return { ok: false, reason: outcome.reason, fills: 0 };
+    resumedBy = 'choice';
     useGameStore.setState({ game: chosen.state });
     startTimer();
     return { ok: true, reason: null, fills: outcome.fills.length };
@@ -272,6 +280,7 @@ const actions = {
 
   /** [주문 완료하고 재개] (직접 주문을 마침): 원래 배속으로 재생 */
   resumeEvent: (): void => {
+    resumedBy = 'direct';
     updateGame((game) => resumeEventState(game));
     if (useGameStore.getState().game?.clock.phase === 'playing') startTimer();
   },
@@ -532,7 +541,24 @@ function fillMessage(fill: Fill, coins: readonly CoinSpec[]): FillMessage {
 }
 
 /**
+ * 이벤트 모달을 끝내고 다시 재생할 때의 토스트 하나 (S-04a "선택 후 재개 토스트" [초안]):
+ * 제목은 선택지면 체결 방향(매도 체결·매수 체결) 또는 그대로 보유, 직접 주문이면 주문 완료. 본문은 배속
+ */
+function resumeMessage(newFills: readonly Fill[], speed: Speed): FillMessage {
+  const title =
+    resumedBy === 'direct'
+      ? '주문 완료'
+      : newFills.length === 0
+        ? '그대로 보유'
+        : newFills[0]!.side === 'buy'
+          ? '매수 체결'
+          : '매도 체결';
+  return { title, body: `${speed}x로 다시 재생` };
+}
+
+/**
  * 새 체결이 생기면 그 알림 글자를 받는다 (체결 토스트, PT-25). 시장가 즉시 체결과 지정가 체결 모두.
+ * 이벤트 모달을 끝내고 다시 재생할 때는 선택지 체결을 코인마다 알리지 않고 재개 토스트 하나로 합친다.
  * 같은 판 안에서만 부른다. 돌려준 함수로 해제
  */
 export function subscribeFills(listener: (messages: FillMessage[]) => void): () => void {
@@ -540,9 +566,12 @@ export function subscribeFills(listener: (messages: FillMessage[]) => void): () 
     const fills = s.game?.trade.fills;
     const before = prev.game?.trade.fills;
     if (!s.session || s.session !== prev.session || !fills || !before) return;
-    if (fills.length > before.length) {
-      listener(fills.slice(before.length).map((f) => fillMessage(f, s.session!.world.coins)));
+    const added = fills.slice(before.length);
+    if (prev.game?.clock.phase === 'event' && s.game?.clock.phase === 'playing') {
+      listener([resumeMessage(added, s.game.clock.speed)]);
+      return;
     }
+    if (added.length > 0) listener(added.map((f) => fillMessage(f, s.session!.world.coins)));
   });
 }
 
@@ -659,6 +688,27 @@ function openEventView(session: GameSession, game: GameState): OpenEventView | n
 export function useOpenEvent(): OpenEventView | null {
   return useGameStore((s) => (s.session && s.game ? openEventView(s.session, s.game) : null));
 }
+
+/** 접은 채 [재생]을 눌러 시트를 다시 펼쳤는지 (안내 한 줄) */
+export function useEventPrompted(): boolean {
+  return useGameStore((s) => s.eventPrompted);
+}
+
+/** "이번 이벤트 주문": 모달을 연 뒤 체결된 주문 (넣은 순서). 체결 수가 바뀔 때만 다시 만든다 */
+export function useEventFillRows(): readonly FillMessage[] {
+  const session = useGameStore((s) => s.session);
+  const fills = useGameStore((s) => s.game?.trade.fills ?? NO_FILLS);
+  const from = useGameStore((s) => s.game?.event?.fillsAtOpen ?? null);
+  return useMemo(
+    () =>
+      session && from !== null
+        ? fills.slice(from).map((f) => fillMessage(f, session.world.coins))
+        : NO_FILL_ROWS,
+    [session, fills, from],
+  );
+}
+const NO_FILLS: readonly Fill[] = [];
+const NO_FILL_ROWS: readonly FillMessage[] = [];
 
 /** 이벤트 시트를 접었는지 */
 export function useEventCollapsed(): boolean {

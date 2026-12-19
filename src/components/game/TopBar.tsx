@@ -12,22 +12,25 @@ import styles from './TopBar.module.css';
 
 // S-04 상단바 (TopBar): 로고, 게임 시각, 진행 막대, 재생 조작, 총자산.
 // 준비 상태는 재생 조작 자리에 주 동작 [▶ 재생]과 안내를 둔다. [그만두기]는 S-04b와 함께 6단계에 (D-103).
+// 이벤트 모달 중: 일시정지 칩, 배속 잠김. 시트를 접은 채 [▶]를 누르면 store가 시트를 다시 펼친다 (선택 유도).
+// highlight: 이벤트가 뜰 때 시트가 들어오기 전까지 테두리를 강조색으로 (S-04 연출)
 const SPEEDS: readonly Speed[] = [1, 2, 3];
 
-export function TopBar() {
+export function TopBar({ highlight = false }: { highlight?: boolean }) {
   const phase = useClockPhase();
   const { play, pause, setSpeed } = useGameActions();
   const speed = useSpeed();
   const time = useGameTimeText();
   const progress = useProgress();
   const ready = phase === 'ready';
+  const event = phase === 'event';
 
   return (
-    <header className="cs-topbar">
+    <header className={`cs-topbar${highlight ? ' is-event' : ''}`}>
       <span className="heading">COIN SIM</span>
       <span className="cs-topbar__group">
         <span className="num">{time}</span>
-        {phase === 'paused' && <span className="cs-chip label">일시정지됨</span>}
+        {(phase === 'paused' || event) && <span className="cs-chip label">일시정지됨</span>}
       </span>
       {ready ? (
         <span className={styles.ready}>
@@ -79,7 +82,8 @@ export function TopBar() {
                 ▶<span className="cs-hidden">재생</span>
               </button>
             </span>
-            <SpeedButtons speed={speed} onChange={setSpeed} disabled={phase === 'ended'} />
+            {/* 이벤트 모달 중에는 배속을 바꿀 수 없다 (S-04a) */}
+            <SpeedButtons speed={speed} onChange={setSpeed} disabled={phase === 'ended' || event} />
           </span>
           <span className="cs-topbar__spacer" />
         </>
