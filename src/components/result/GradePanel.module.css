@@ -1,0 +1,12 @@
+/* S-05 그래프 오른쪽 위 한 열 (시안 S05Result) */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.asset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

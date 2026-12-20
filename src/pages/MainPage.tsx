@@ -1,9 +1,29 @@
-import { Link } from 'react-router';
+import { useMemo } from 'react';
+import { Link, useLoaderData } from 'react-router';
+import type { ParsedRecords } from '@/game/records';
+import { isStorageAvailable, readRecords } from '@/store/recordsStorage';
+import { toMainSummary } from '@/store/recordsView';
 import styles from './MainPage.module.css';
 
-// S-02 메인. 최근 기록 요약과 "기록이 저장되지 않아요" 안내는 기록 저장(7단계)과 함께 넣는다.
-// 그 전에는 기록이 없을 때의 문구만 보여 준다. [이어 하기](2차)와 [도움말](MVP 이후)은 없다.
+// S-02 메인: 로고와 한 줄 소개 / [시작하기] / [기록 보기] / 최근 기록 요약(최고 등급, 최근 수익률) / 투자 권유 아님 고지.
+// 기록이 없으면 "첫 판을 시작해 보세요", localStorage를 쓸 수 없으면 버튼 위에 안내 (SCREENS S-02, 시안 Main).
+// [이어 하기](2차)와 [도움말](MVP 이후)은 없다
+
+interface MainData {
+  parsed: ParsedRecords;
+  storage: boolean;
+}
+
+/** 기록 요약과 저장 가능 여부를 읽는다 (conventions 3장: 기록은 loader가 recordsStorage로) */
+export function mainLoader(): MainData {
+  return { parsed: readRecords(), storage: isStorageAvailable() };
+}
+
+const NONE: MainData = { parsed: { records: [], broken: 0 }, storage: true };
+
 export function MainPage() {
+  const data = useLoaderData<MainData | undefined>() ?? NONE;
+  const summary = useMemo(() => toMainSummary(data.parsed), [data.parsed]);
   return (
     <main className={styles.screen}>
       <div className={styles.column}>
@@ -12,6 +32,11 @@ export function MainPage() {
           <p className={`body ${styles.sub}`}>가상 코인 매매 시뮬레이터</p>
         </div>
         <div className={styles.actions}>
+          {!data.storage && (
+            <p className={`cs-reason label ${styles.reason}`}>
+              이 브라우저에서는 기록이 저장되지 않아요. 게임은 그대로 할 수 있어요.
+            </p>
+          )}
           <Link
             to="/play"
             className={`cs-btn cs-btn--primary cs-btn--lg cs-btn--block heading ${styles.link}`}
@@ -22,10 +47,28 @@ export function MainPage() {
             기록 보기
           </Link>
         </div>
-        <div className={styles.empty}>
-          <hr className={`cs-divider ${styles.divider}`} />
-          <p className={`body ${styles.sub}`}>첫 판을 시작해 보세요</p>
-        </div>
+        {summary ? (
+          <div className={styles.summary}>
+            <span className={`label ${styles.sub}`}>{summary.title}</span>
+            <hr className="cs-divider" />
+            <div className={styles.line}>
+              <span className={`body ${styles.sub}`}>최고 등급</span>
+              <span className="num-lg">{summary.bestGrade}</span>
+            </div>
+            <hr className="cs-divider" />
+            <div className={styles.line}>
+              <span className={`body ${styles.sub}`}>최근 수익률</span>
+              <span className={`cs-delta cs-delta--${summary.latest.direction} num-lg`}>
+                {summary.latest.text}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.empty}>
+            <hr className={`cs-divider ${styles.divider}`} />
+            <p className={`body ${styles.sub}`}>첫 판을 시작해 보세요</p>
+          </div>
+        )}
         <p className={`label ${styles.notice}`}>
           이 게임은 가상 데이터로 만든 시뮬레이션이며, 투자를 권유하지 않아요.
         </p>
