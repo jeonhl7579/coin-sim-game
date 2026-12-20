@@ -124,17 +124,29 @@ describe('S-04a 선택지', () => {
     expect(toasts[0]).toHaveTextContent('1x로 다시 재생');
   });
 
-  it('실패하면 모달을 유지하고 버튼 아래 이유를 보인다', async () => {
+  it('실패가 확실한 매도는 처음부터 비활성 + 이유 (D-113)', async () => {
+    // 전파 대상만 조금 보유: 절반이면 최소 주문 금액 미만
     await toEvent({ [TARGET]: 6_000 });
     enter();
     const s = within(sheet());
     expect(s.getByText('전파 우려 코인은 지금 가격으로 체결돼요.')).toBeInTheDocument();
-    click(/^절반 매도/, s);
-    expect(phase()).toBe('event');
-    expect(s.getByRole('button', { name: /^절반 매도/ })).toHaveClass('is-failed');
+    expect(s.getByRole('button', { name: /^절반 매도/ })).toBeDisabled();
     expect(
       s.getByText('팔 수 있는 수량이 최소 주문 금액보다 적어요. 다른 선택지를 골라 주세요.'),
     ).toBeInTheDocument();
+    expect(s.getByRole('button', { name: /^전량 매도/ })).toBeEnabled();
+  });
+
+  it('현금이 모자란 추가 매수는 처음부터 비활성 + 이유 (D-113)', async () => {
+    // 현금을 거의 다 써서 30%가 최소 주문 금액 미만
+    await toEvent({ [SOURCE]: 9_990_000 });
+    enter();
+    const s = within(sheet());
+    expect(s.getByRole('button', { name: /^현금 30%로 추가 매수/ })).toBeDisabled();
+    expect(
+      s.getByText('현금이 최소 주문 금액보다 적어요. 다른 선택지를 골라 주세요.'),
+    ).toBeInTheDocument();
+    expect(phase()).toBe('event');
   });
 });
 
@@ -168,6 +180,8 @@ describe('S-04a 접기', () => {
     enter();
     click('접기 ▾');
     const strip = () => screen.getByText('이벤트 대기 중:').closest('.cs-strip')!;
+    // 처음부터 강조색 ⚠ (약한 강조, D-113)
+    expect(within(strip() as HTMLElement).getByText('⚠')).toBeInTheDocument();
     run(() => vi.advanceTimersByTime(14_000));
     expect(strip()).not.toHaveClass('is-nudged');
     run(() => vi.advanceTimersByTime(1_000));

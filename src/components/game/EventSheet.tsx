@@ -127,7 +127,7 @@ export function EventSheet({
       <div className={`${styles.more}${more ? ` ${styles.moreShown}` : ''}`} aria-hidden={!more}>
         <button
           type="button"
-          className={styles.moreButton}
+          className={`title ${styles.moreButton}`}
           aria-label="아래 내용 더 보기"
           tabIndex={more ? 0 : -1}
           onClick={() => scrollToEnd(sheetRef.current)}
@@ -188,24 +188,22 @@ function Choices({
   );
 }
 
+/**
+ * 선택지 버튼. 미리보기로 실패가 확실하면(보유 없음, 최소 주문 금액 미만) 처음부터 비활성으로 두고 이유를 보인다 (D-113).
+ * 미리보기와 실행은 같은 계산이라 활성 버튼은 실패하지 않는다
+ */
 function ChoiceButton({ choice, label }: { choice: EventChoice; label: string }) {
   const preview = useChoicePreview(choice);
   const { chooseEvent } = useGameActions();
-  const [failed, setFailed] = useState<ChoicePreviewView['reason']>(null);
   if (!preview) return null;
-  // 보유 코인이 없는 시장 전체 이벤트의 매도·추가 매수: 비활성과 이유 (D-108)
-  const disabled = preview.reason === 'noTargets';
-  const reason = disabled ? preview.reason : failed;
+  const reason = preview.ok ? null : preview.reason;
   return (
     <div>
       <button
         type="button"
-        className={`cs-choice ${styles.choice}${failed ? ' is-failed' : ''}`}
-        disabled={disabled}
-        onClick={() => {
-          const result = chooseEvent(choice);
-          if (result && !result.ok) setFailed(result.reason);
-        }}
+        className={`cs-choice ${styles.choice}`}
+        disabled={reason !== null}
+        onClick={() => chooseEvent(choice)}
       >
         <span className="body-strong">{label}</span>
         <span className="cs-choice__preview label num">{previewText(choice, preview)}</span>

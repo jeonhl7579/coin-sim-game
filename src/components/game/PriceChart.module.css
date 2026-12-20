@@ -2,6 +2,9 @@
   flex: 1;
   min-height: 0;
   position: relative;
+  /* 차트 라이브러리가 캔버스에 z-index(1·2)를 직접 붙인다. 쌓임 맥락을 따로 만들어
+     그 z-index가 이벤트 시트·덮개·토스트와 겨루지 않게 한다 (시트 위로 라벨이 보이고 클릭을 가로채던 문제, D-113) */
+  isolation: isolate;
 }
 .chart {
   position: absolute;
