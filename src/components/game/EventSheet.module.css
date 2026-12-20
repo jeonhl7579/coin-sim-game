@@ -85,8 +85,8 @@
 }
 .moreButton {
   pointer-events: auto;
-  width: var(--size-control-sm);
-  height: var(--size-control-sm);
+  width: var(--size-control);
+  height: var(--size-control);
   display: grid;
   place-items: center;
   padding: 0;
