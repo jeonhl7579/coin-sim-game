@@ -1,0 +1,111 @@
+/* S-04a 이벤트 시트: 상단바 아래 오른쪽에 붙고, 높이가 모자라면 시트 안에서 스크롤한다.
+   왼쪽 덮개는 보기만 옅게 하고 누르는 것은 통과시킨다 (코인 카드·차트를 누를 수 있음) */
+.scrim {
+  position: fixed;
+  top: var(--size-topbar);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.fadeIn {
+  animation: fade-in var(--duration-slow) var(--easing-out) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sheet:global(.cs-sheet) {
+  position: fixed;
+  top: var(--size-topbar);
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.spacer {
+  flex: 1;
+}
+.flat {
+  margin: 0;
+}
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.coin {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+.keep {
+  white-space: nowrap;
+}
+/* 비활성 선택지 (보유 코인이 없는 시장 전체 이벤트): 디자인의 비활성 버튼(.cs-btn:disabled)과 같게 */
+.choice:global(.cs-choice):disabled {
+  border-color: var(--line);
+  color: var(--ink-sub);
+  cursor: not-allowed;
+}
+/* 스크롤 표시 (D-111 ⑨): 시트 맨 아래에 바탕색에서 투명으로 옅어지는 띠, 가운데 둥근 [▾].
+   띠는 누르는 것을 통과시키고 버튼만 받는다 */
+.more {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: var(--size-sheet);
+  height: var(--space-7);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-bottom: var(--space-2);
+  background: linear-gradient(to top, var(--surface), transparent);
+  border-bottom-left-radius: var(--radius-lg);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-fast) var(--easing-out),
+    visibility var(--duration-fast) var(--easing-out);
+}
+.moreShown {
+  opacity: 1;
+  visibility: visible;
+}
+.moreButton {
+  pointer-events: auto;
+  width: var(--size-control);
+  height: var(--size-control);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--surface);
+  border: var(--size-border) solid var(--line-strong);
+  border-radius: var(--radius-full);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+.moreButton:hover {
+  border-color: var(--ink-sub);
+}
+.moreButton:focus-visible {
+  outline: var(--size-border-strong) solid var(--focus);
+  outline-offset: var(--size-border-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn {
+    animation-duration: var(--duration-fast);
+  }
+}

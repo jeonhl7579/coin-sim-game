@@ -1,0 +1,16 @@
+/* 접은 띠: 차트 박스 안 맨 위, 누르면 펼친다 */
+.strip {
+  cursor: pointer;
+  /* 차트 위에서 묻히지 않게 약한 강조 (테두리 강조색은 재촉 때만) */
+  box-shadow: var(--glow-accent);
+}
+.mark {
+  color: var(--accent);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

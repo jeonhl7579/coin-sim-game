@@ -22,26 +22,43 @@ import {
   type GameGuide,
 } from '@/game/format';
 import {
+  buyMoreRatio,
+  buyMoreTotal,
+  eventNudgeMs,
+  type ChoiceRejection,
+  type EventChoice,
+} from '@/game/events';
+import {
   applyOrder,
   candleProgress,
   candlesUpTo,
   candleUpdates,
+  chooseEvent as chooseEventChoice,
   createGameState,
   createSession,
+  eventFillCount,
+  eventImpact,
   holdingSummary,
   lastClosedCandle,
   loadGameStats,
+  newsTick,
+  openEventOf,
   orderCapacity,
   parsePriceTick,
   parseSeed,
   priceAt,
   priceChange,
+  previewChoice,
   previewOrder,
+  quitGame as quitGameState,
   ratioValue,
+  resumeEvent as resumeEventState,
   SEED_MAX,
   stepGame,
   totalAssetOf,
   totalReturnOf,
+  visibleNewsCount,
+  type EndReason,
   type GameSession,
   type GameState,
   type OrderAction,
@@ -76,6 +93,12 @@ interface GameStoreState {
   selectedCoin: number;
   /** 이번 판에서 바로 체결되는 지정가를 넣어 봤는지. 넣고 나면 "바로 체결돼요" 안내를 그 판에서 다시 보이지 않는다 (D-106) */
   instantLimitPlaced: boolean;
+  /** 이벤트 모달(시트)을 접었는지 (S-04a). 새 이벤트가 뜨면 펼친 상태로 시작한다 */
+  eventCollapsed: boolean;
+  /** 접은 채 [재생]을 눌러 시트를 펼쳤는지 ("선택지를 골라야 다시 재생돼요." 안내). 새 이벤트마다 지운다 */
+  eventPrompted: boolean;
+  /** 그만두기 확인 창(S-04b)이 열렸는지. 상단바 [그만두기]와 뒤로 가기 차단이 함께 쓴다 */
+  quitOpen: boolean;
 }
 
 const initialState: GameStoreState = {
@@ -85,7 +108,13 @@ const initialState: GameStoreState = {
   game: null,
   selectedCoin: 0,
   instantLimitPlaced: false,
+  eventCollapsed: false,
+  eventPrompted: false,
+  quitOpen: false,
 };
+
+/** 모달을 끝낸 방법 (재개 토스트 제목). 액션이 상태를 바꾸기 직전에 적고 체결 구독이 읽는다 */
+let resumedBy: 'choice' | 'direct' = 'choice';
 
 const useGameStore = create<GameStoreState>()(() => initialState);
 
@@ -108,7 +137,10 @@ function onFrame(now: number): void {
   const elapsed = lastTime === null ? 0 : now - lastTime;
   lastTime = now;
   const next = stepGame(session, game, elapsed);
-  if (next !== game) useGameStore.setState({ game: next });
+  // 이벤트 모달이 뜨면 시트를 펼친 상태로 (set은 한 번)
+  if (next.clock.phase === 'event') {
+    useGameStore.setState({ game: next, eventCollapsed: false, eventPrompted: false });
+  } else if (next !== game) useGameStore.setState({ game: next });
   if (next.clock.phase === 'playing') frame = requestAnimationFrame(onFrame);
   else lastTime = null;
 }
@@ -192,10 +224,20 @@ const actions = {
     updateGame((game) => ({ ...game, clock: pauseClock(game.clock) }));
   },
 
-  /** 재생 (준비·일시정지 → 재생) */
-  play: (): void => {
-    updateGame((game) => ({ ...game, clock: playClock(game.clock) }));
+  /**
+   * 재생 (준비·일시정지 → 재생).
+   * 이벤트 모달을 접은 채 누르면 재생하지 않고 시트를 펼친다 (선택 유도, S-04a). 그때 true를 돌려준다
+   */
+  play: (): boolean => {
+    const { game, eventCollapsed } = useGameStore.getState();
+    if (game?.clock.phase === 'event') {
+      if (!eventCollapsed) return false;
+      useGameStore.setState({ eventCollapsed: false, eventPrompted: true });
+      return true;
+    }
+    updateGame((g) => ({ ...g, clock: playClock(g.clock) }));
     if (useGameStore.getState().game?.clock.phase === 'playing') startTimer();
+    return false;
   },
 
   /** 일시정지 (직접·자동 모두, D-98 ⑨) */
@@ -222,6 +264,56 @@ const actions = {
     return result;
   },
 
+  /**
+   * 이벤트 선택지 (S-04a): 성공하면 일시정지 가격에 체결하고 원래 배속으로 재생한다.
+   * 실패하면 모달을 유지하고 이유를 돌려준다. 모달 중이 아니면 null
+   */
+  chooseEvent: (choice: EventChoice): ChoiceResult | null => {
+    const { session, game } = useGameStore.getState();
+    if (!session || !game) return null;
+    const chosen = chooseEventChoice(session, game, choice);
+    if (!chosen) return null;
+    const { outcome } = chosen;
+    if (!outcome.ok) return { ok: false, reason: outcome.reason, fills: 0 };
+    resumedBy = 'choice';
+    useGameStore.setState({ game: chosen.state });
+    startTimer();
+    return { ok: true, reason: null, fills: outcome.fills.length };
+  },
+
+  /** [주문 완료하고 재개] (직접 주문을 마침): 원래 배속으로 재생 */
+  resumeEvent: (): void => {
+    resumedBy = 'direct';
+    updateGame((game) => resumeEventState(game));
+    if (useGameStore.getState().game?.clock.phase === 'playing') startTimer();
+  },
+
+  /** 이벤트 시트 접기·펼치기 (모달 중일 때만) */
+  setEventCollapsed: (collapsed: boolean): void => {
+    if (useGameStore.getState().game?.clock.phase !== 'event') return;
+    useGameStore.setState({ eventCollapsed: collapsed });
+  },
+
+  /** 그만두기 확인 창 열기 (P-6): 재생 중이면 일시정지한다. 이벤트 모달 중이면 그대로. 끝난 판이면 열지 않는다 */
+  requestQuit: (): void => {
+    const { game } = useGameStore.getState();
+    if (!game || game.clock.phase === 'ended') return;
+    stopTimer();
+    useGameStore.setState({ game: { ...game, clock: pauseClock(game.clock) }, quitOpen: true });
+  },
+
+  /** [계속하기]: 확인 창을 닫는다. 일시정지(또는 이벤트 모달) 상태 그대로 */
+  cancelQuit: (): void => {
+    useGameStore.setState({ quitOpen: false });
+  },
+
+  /** 그만두기 (P-6, S-04b): 그 시점 가격으로 정산하고 끝낸다. 결과 화면 이동은 PlayPage가 한다 */
+  quitGame: (): void => {
+    stopTimer();
+    updateGame((game) => quitGameState(game));
+    useGameStore.setState({ quitOpen: false });
+  },
+
   selectCoin: (coinId: number): void => {
     useGameStore.setState({ selectedCoin: coinId });
   },
@@ -244,6 +336,14 @@ const actions = {
 };
 
 export type GameActions = typeof actions;
+
+/** 선택지 결과 (화면이 재개 토스트·실패 이유를 고른다) */
+export interface ChoiceResult {
+  ok: boolean;
+  reason: ChoiceRejection | null;
+  /** 체결된 주문 수 ([그대로 보유]면 0) */
+  fills: number;
+}
 
 /** 액션 묶음. 같은 객체라 effect 의존성에 넣어도 된다 */
 export function useGameActions(): GameActions {
@@ -458,7 +558,24 @@ function fillMessage(fill: Fill, coins: readonly CoinSpec[]): FillMessage {
 }
 
 /**
+ * 이벤트 모달을 끝내고 다시 재생할 때의 토스트 하나 (S-04a "선택 후 재개 토스트" [초안]):
+ * 제목은 선택지면 체결 방향(매도 체결·매수 체결) 또는 그대로 보유, 직접 주문이면 주문 완료. 본문은 배속
+ */
+function resumeMessage(newFills: readonly Fill[], speed: Speed): FillMessage {
+  const title =
+    resumedBy === 'direct'
+      ? '주문 완료'
+      : newFills.length === 0
+        ? '그대로 보유'
+        : newFills[0]!.side === 'buy'
+          ? '매수 체결'
+          : '매도 체결';
+  return { title, body: `${speed}x로 다시 재생` };
+}
+
+/**
  * 새 체결이 생기면 그 알림 글자를 받는다 (체결 토스트, PT-25). 시장가 즉시 체결과 지정가 체결 모두.
+ * 이벤트 모달을 끝내고 다시 재생할 때는 선택지 체결을 코인마다 알리지 않고 재개 토스트 하나로 합친다.
  * 같은 판 안에서만 부른다. 돌려준 함수로 해제
  */
 export function subscribeFills(listener: (messages: FillMessage[]) => void): () => void {
@@ -466,9 +583,12 @@ export function subscribeFills(listener: (messages: FillMessage[]) => void): () 
     const fills = s.game?.trade.fills;
     const before = prev.game?.trade.fills;
     if (!s.session || s.session !== prev.session || !fills || !before) return;
-    if (fills.length > before.length) {
-      listener(fills.slice(before.length).map((f) => fillMessage(f, s.session!.world.coins)));
+    const added = fills.slice(before.length);
+    if (prev.game?.clock.phase === 'event' && s.game?.clock.phase === 'playing') {
+      listener([resumeMessage(added, s.game.clock.speed)]);
+      return;
     }
+    if (added.length > 0) listener(added.map((f) => fillMessage(f, s.session!.world.coins)));
   });
 }
 
@@ -518,6 +638,200 @@ export function useOrderPreview(action: OrderAction | null): {
     }),
   );
 }
+
+// ── 이벤트 모달 (S-04a, S-04b) ─────────────────────────────
+
+/** 영향 코인 한 줄 (표시 글자) */
+export interface ImpactRowView {
+  key: string;
+  /** "시장 전체" 줄이면 null */
+  coinId: number | null;
+  /** 티커. "시장 전체" 줄이면 null */
+  ticker: string | null;
+  role: 'source' | 'target' | 'market';
+  /** 이벤트 직전 대비 등락 글자. 아직 반영 전이거나 "시장 전체" 줄이면 null */
+  change: { text: string; direction: Direction } | null;
+}
+
+/** 모달에 보일 이벤트 (기사와 영향 코인). 이벤트마다 한 번 만들어 같은 객체를 돌려준다 */
+export interface OpenEventView {
+  id: number;
+  scope: 'coin' | 'market';
+  direction: 'up' | 'down';
+  /** 처음 발생한 코인 (시장 전체 이벤트면 null) */
+  sourceCoinId: number | null;
+  /** 게임 시각 (D+3 14:06) */
+  time: string;
+  title: string;
+  body: string;
+  rows: ImpactRowView[];
+}
+
+const openEventViews = new WeakMap<GameSession, Map<number, OpenEventView>>();
+
+function openEventView(session: GameSession, game: GameState): OpenEventView | null {
+  const event = openEventOf(session, game);
+  if (!event) return null;
+  let views = openEventViews.get(session);
+  if (!views) {
+    views = new Map();
+    openEventViews.set(session, views);
+  }
+  const cached = views.get(event.id);
+  if (cached) return cached;
+  const { coins, news } = session.world;
+  const article = news.find((n) => n.eventId === event.id && n.kind === 'event')!;
+  const view: OpenEventView = {
+    id: event.id,
+    scope: event.scope,
+    direction: event.direction,
+    sourceCoinId: event.sourceCoinId,
+    time: formatGameTime(tickTime(game.clock.tick)),
+    title: article.title,
+    body: article.body ?? '',
+    rows: eventImpact(session, game).map((row) => ({
+      key: row.coinId === null ? 'market' : `${row.role}:${row.coinId}`,
+      coinId: row.coinId,
+      ticker: row.coinId === null ? null : (coins[row.coinId]?.ticker ?? ''),
+      role: row.role,
+      change: row.change === null ? null : formatRate(row.change),
+    })),
+  };
+  views.set(event.id, view);
+  return view;
+}
+
+/** 모달 중인 이벤트. 모달이 아니면 null. 같은 이벤트면 같은 객체 */
+export function useOpenEvent(): OpenEventView | null {
+  return useGameStore((s) => (s.session && s.game ? openEventView(s.session, s.game) : null));
+}
+
+/** 접은 채 [재생]을 눌러 시트를 다시 펼쳤는지 (안내 한 줄) */
+export function useEventPrompted(): boolean {
+  return useGameStore((s) => s.eventPrompted);
+}
+
+/** "이번 이벤트 주문": 모달을 연 뒤 체결된 주문 (넣은 순서). 체결 수가 바뀔 때만 다시 만든다 */
+export function useEventFillRows(): readonly FillMessage[] {
+  const session = useGameStore((s) => s.session);
+  const fills = useGameStore((s) => s.game?.trade.fills ?? NO_FILLS);
+  const from = useGameStore((s) => s.game?.event?.fillsAtOpen ?? null);
+  return useMemo(
+    () =>
+      session && from !== null
+        ? fills.slice(from).map((f) => fillMessage(f, session.world.coins))
+        : NO_FILL_ROWS,
+    [session, fills, from],
+  );
+}
+const NO_FILLS: readonly Fill[] = [];
+const NO_FILL_ROWS: readonly FillMessage[] = [];
+
+/** 이벤트 시트를 접었는지 */
+export function useEventCollapsed(): boolean {
+  return useGameStore((s) => s.eventCollapsed);
+}
+
+/** 이번 이벤트에서 직접 주문으로 체결된 건수 (S-04b 안내 줄). 모달이 아니면 0 */
+export function useEventFillCount(): number {
+  return useGameStore((s) => (s.game ? eventFillCount(s.game) : 0));
+}
+
+/** 접은 채 재촉하기까지의 시간 (ms, PT-09) */
+export function useEventNudgeMs(): number {
+  return EVENT_NUDGE_MS;
+}
+const EVENT_NUDGE_MS = eventNudgeMs();
+
+/**
+ * 선택지 미리보기 (버튼 아래 한 줄의 숫자). 문구는 화면이 정한다.
+ * 매도는 확보 금액, 추가 매수는 쓰는 금액(체결 금액 합, 수수료 제외). 모달이 아니면 null
+ */
+export interface ChoicePreviewView {
+  ok: boolean;
+  reason: ChoiceRejection | null;
+  /** 주문할 코인 수 */
+  count: number;
+  /** 첫 번째 코인의 티커와 수량 글자 */
+  firstTicker: string;
+  firstQuantity: string;
+  /** 체결 금액 합 글자 */
+  amount: string;
+  /** 쓸 수 있는 현금 글자 (추가 매수 미리보기) */
+  cash: string;
+  /** 추가 매수 비율 글자 (30%) */
+  ratio: string;
+  /** 추가 매수의 전체 주문 금액 글자 (실패해도 보인다: 현금 4,700의 30% · 약 1,410) */
+  buyTotal: string;
+}
+
+export function useChoicePreview(choice: EventChoice): ChoicePreviewView | null {
+  return useGameStore(
+    useShallow((s) => {
+      if (!s.session || !s.game) return null;
+      const outcome = previewChoice(s.session, s.game, choice);
+      if (!outcome) return null;
+      const first = outcome.fills[0];
+      const ratio = buyMoreRatio();
+      return {
+        ok: outcome.ok,
+        reason: outcome.reason,
+        count: outcome.fills.length,
+        firstTicker: first ? (s.session.world.coins[first.coinId]?.ticker ?? '') : '',
+        firstQuantity: first ? formatQuantity(first.quantity) : '',
+        amount: formatWon(outcome.fills.reduce((sum, f) => sum + f.amount, 0)),
+        cash: formatWon(s.game.trade.cash),
+        ratio: `${ratio * 100}%`,
+        buyTotal: formatWon(buyMoreTotal(s.game.trade)),
+      };
+    }),
+  );
+}
+
+/** 그만두기 확인 창이 열렸는지 */
+export function useQuitOpen(): boolean {
+  return useGameStore((s) => s.quitOpen);
+}
+
+/** 판이 끝난 이유 (임시 결과의 "중도 종료"). 끝나지 않았거나 판이 없으면 null */
+export function useEndReason(): EndReason | null {
+  return useGameStore((s) => s.game?.endReason ?? null);
+}
+
+// ── 뉴스 피드 (F-36) ─────────────────────────────────────
+
+/** 피드 한 줄. 최신이 위 */
+export interface NewsRow {
+  id: number;
+  /** 누르면 고를 코인 (시장 기사면 null) */
+  coinId: number | null;
+  /** 칩: 티커 또는 "시장" */
+  chip: string;
+  title: string;
+  /** 게임 시각 (D+3 14:06) */
+  time: string;
+}
+
+/** 지금까지 보이는 기사 (최신이 위). 보이는 기사 수가 바뀔 때만 다시 만든다 */
+export function useNewsRows(): readonly NewsRow[] {
+  const session = useGameStore((s) => s.session);
+  const count = useGameStore((s) => (s.session ? visibleNewsCount(s.session, tickOf(s)) : 0));
+  return useMemo(() => {
+    if (!session) return NO_NEWS;
+    const { news, coins } = session.world;
+    return news
+      .slice(0, count)
+      .reverse()
+      .map((n) => ({
+        id: n.id,
+        coinId: n.coinId,
+        chip: n.coinId === null ? '시장' : (coins[n.coinId]?.ticker ?? ''),
+        title: n.title,
+        time: formatGameTime(tickTime(newsTick(n))),
+      }));
+  }, [session, count]);
+}
+const NO_NEWS: readonly NewsRow[] = [];
 
 // ── 차트 구독 (D-28) ───────────────────────────────────────
 // 차트는 React 렌더링 없이 처음 한 번 setData, 그 뒤로는 바뀐 캔들만 series.update 한다.

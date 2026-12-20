@@ -1,0 +1,7 @@
+/* 이벤트 시트 안의 직접 주문 (S-04a): 시트가 이미 표면이라 패널 테두리·바탕·여백 없이 (D-108).
+   빌드에서 components.css가 이 파일보다 뒤에 올 수 있어 .cs-order를 이기도록 두 클래스로 고른다 */
+.embedded:global(.cs-order) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}

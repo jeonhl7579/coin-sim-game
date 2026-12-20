@@ -41,3 +41,6 @@
   box-sizing: border-box;
   text-decoration: none;
 }
+.chip {
+  align-self: center;
+}

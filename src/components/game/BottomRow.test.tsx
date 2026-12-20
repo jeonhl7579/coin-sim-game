@@ -1,7 +1,13 @@
 import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGameActions, useOrders, type GameActions } from '@/store/gameStore';
+import {
+  useCoins,
+  useGameActions,
+  useOrders,
+  useSelectedCoin,
+  type GameActions,
+} from '@/store/gameStore';
 import { HoldingsPanel, NewsPanel, PendingOrdersPanel } from './BottomRow';
 import { FillToasts } from './FillToasts';
 
@@ -64,6 +70,33 @@ describe('S-04 아래 줄', () => {
   it('뉴스: 이벤트 전에는 빈 문구', () => {
     render(<NewsPanel />);
     expect(screen.getByText('아직 뉴스가 없어요')).toBeInTheDocument();
+  });
+
+  it('뉴스: 최신이 위, 칩·제목·시각. 코인 기사를 누르면 그 코인, 시장 기사는 누를 수 없음 (F-36)', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    render(<NewsPanel />);
+    // 시드 7은 보유가 없으면 모달 없이 끝까지 간다 (시장 전체 이벤트는 마지막 10캔들)
+    run(() => actions.setSpeed(3));
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(601_000));
+    const items = within(screen.getByRole('list', { name: '기사' })).getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(1);
+    // "D+3 14:06" → 분
+    const minutes = items.map((li) => {
+      const [, d, h, m] = /^D\+(\d+) (\d{2}):(\d{2})$/.exec(
+        li.querySelector('.cs-news__time')!.textContent,
+      )!;
+      return Number(d) * 1440 + Number(h) * 60 + Number(m);
+    });
+    expect(minutes).toEqual([...minutes].sort((a, b) => b - a));
+    // 마지막 이벤트는 시장 전체 → 맨 위가 시장 기사이고 버튼이 아니다
+    expect(within(items[0]!).getByText('시장')).toBeInTheDocument();
+    expect(within(items[0]!).queryByRole('button')).not.toBeInTheDocument();
+    const coinItem = items.find((li) => within(li).queryByRole('button'))!;
+    const ticker = coinItem.querySelector('.cs-chip')!.textContent;
+    run(() => within(coinItem).getByRole('button').click());
+    const coins = renderHook(() => useCoins()).result.current;
+    expect(coins[renderHook(() => useSelectedCoin()).result.current]!.ticker).toBe(ticker);
   });
 });
 

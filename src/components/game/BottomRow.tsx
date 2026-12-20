@@ -5,13 +5,15 @@ import {
   useGameActions,
   useHeldCoins,
   useHoldingRow,
+  useNewsRows,
   useOrderRows,
   useTiedCashText,
 } from '@/store/gameStore';
 import styles from './BottomRow.module.css';
 
 // S-04 아래 줄 (F-18, F-29, F-36): 보유 현황 · 대기 중인 지정가(취소) · 뉴스.
-// 뉴스 피드는 이벤트(6단계)와 함께 채운다. 지금은 빈 문구만.
+// 뉴스 피드 (NewsItem): 최신이 위, 칩(티커 또는 "시장")·한 줄 제목·게임 시각. 누르면 그 코인을 고른다.
+// 시장 기사는 고를 코인이 없어 누를 수 없는 줄로 둔다. 호재·악재를 색으로 칠하지 않는다.
 
 export function HoldingsPanel() {
   const cash = useCashText();
@@ -82,7 +84,9 @@ function HoldingRow({ coinId }: { coinId: number }) {
 export function PendingOrdersPanel() {
   const rows = useOrderRows();
   const { placeOrder } = useGameActions();
-  const ended = useClockPhase() === 'ended';
+  const phase = useClockPhase();
+  // 이벤트 모달 중 취소는 시트 안 직접 주문에서만 (D-108)
+  const locked = phase === 'ended' || phase === 'event';
   return (
     <section className={styles.panel} aria-label="대기 중인 지정가">
       <h2 className={`heading ${styles.title}`}>대기 중인 지정가</h2>
@@ -99,7 +103,7 @@ export function PendingOrdersPanel() {
               <button
                 type="button"
                 className="cs-btn cs-btn--quiet body-strong"
-                disabled={ended}
+                disabled={locked}
                 aria-label={`${row.what} 취소`}
                 onClick={() => placeOrder({ type: 'cancel', orderId: row.id })}
               >
@@ -114,10 +118,38 @@ export function PendingOrdersPanel() {
 }
 
 export function NewsPanel() {
+  const rows = useNewsRows();
+  const { selectCoin } = useGameActions();
   return (
     <section className={styles.panel} aria-label="뉴스">
       <h2 className={`heading ${styles.title}`}>뉴스</h2>
-      <p className={`body ${styles.sub}`}>아직 뉴스가 없어요</p>
+      {rows.length === 0 ? (
+        <p className={`body ${styles.sub}`}>아직 뉴스가 없어요</p>
+      ) : (
+        <ul className={styles.list} aria-label="기사">
+          {rows.map((row) => {
+            const inner = (
+              <>
+                <span className="cs-chip label">{row.chip}</span>
+                <span className="cs-news__title body">{row.title}</span>
+                <span className="cs-news__time label">{row.time}</span>
+              </>
+            );
+            const { coinId } = row;
+            return (
+              <li key={row.id}>
+                {coinId === null ? (
+                  <div className={`cs-news ${styles.still}`}>{inner}</div>
+                ) : (
+                  <button type="button" className="cs-news" onClick={() => selectCoin(coinId)}>
+                    {inner}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

@@ -1,0 +1,20 @@
+/* S-04b 그만두기 확인 창: 화면 전체(이벤트 시트 포함)를 덮는 덮개 가운데 */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: var(--space-5);
+}
+.flat {
+  margin: 0;
+}
+.desc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}

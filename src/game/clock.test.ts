@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceClock,
+  closeEvent,
   createClock,
+  endClock,
+  openEvent,
   pause,
   play,
   setSpeed,
@@ -86,5 +89,30 @@ describe('경과 시간 → 틱 (OVERVIEW 2장 템포)', () => {
     expect(over.tick).toBe(TICKS - 1);
     expect(over.phase).toBe('ended');
     expect(advanceClock(playing(), 300 * (TICKS - 1), TICKS).phase).toBe('playing');
+  });
+});
+
+describe('이벤트 모달과 끝내기 (P-4, P-6)', () => {
+  const running: ClockState = { phase: 'playing', speed: 2, tick: 40, progress: 0.7 };
+
+  it('모달을 열면 그 틱에서 멈추고 쌓인 진행을 버린다. 재생·일시정지·시간으로는 움직이지 않는다', () => {
+    const event = openEvent(running, 37);
+    expect(event).toEqual({ phase: 'event', speed: 2, tick: 37, progress: 0 });
+    expect(play(event)).toBe(event);
+    expect(pause(event)).toBe(event);
+    expect(advanceClock(event, 10_000, TICKS)).toBe(event);
+    // 모달 중에는 배속을 바꿀 수 없다 (S-04a)
+    expect(setSpeed(event, 1)).toBe(event);
+  });
+
+  it('모달을 닫으면 원래 배속으로 재생, 모달이 아니면 그대로', () => {
+    expect(closeEvent(openEvent(running, 37))).toEqual({ ...running, tick: 37, progress: 0 });
+    expect(closeEvent(running)).toBe(running);
+  });
+
+  it('끝내기는 지금 틱에서 끝 상태로, 이미 끝났으면 그대로', () => {
+    const ended = endClock(running);
+    expect(ended).toEqual({ ...running, phase: 'ended', progress: 0 });
+    expect(endClock(ended)).toBe(ended);
   });
 });
