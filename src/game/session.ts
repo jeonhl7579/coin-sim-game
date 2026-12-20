@@ -59,6 +59,13 @@ export interface OpenEvent {
   fillsAtOpen: number;
 }
 
+/** 닫힌 이벤트 모달 하나 (결과의 이벤트 대응, D-114). 그 모달에서 생긴 체결은 trade.fills[fillsFrom, fillsTo) */
+export interface EventLogEntry {
+  eventId: number;
+  fillsFrom: number;
+  fillsTo: number;
+}
+
 /** 판이 끝난 이유: 마지막 캔들까지 / 도중에 그만둠 (P-5, P-6) */
 export type EndReason = 'complete' | 'quit';
 
@@ -70,6 +77,8 @@ export interface GameState {
   event: OpenEvent | null;
   /** 끝났으면 이유, 아니면 null */
   endReason: EndReason | null;
+  /** 닫힌 이벤트 모달, 닫은 순서. 선택지·[주문 완료하고 재개]·그만두기로 닫힌다 */
+  eventLog: readonly EventLogEntry[];
 }
 
 /** 주문 입력 (F-16, F-17). 시장가 매수는 금액, 나머지는 수량 (D-98 ②) */
@@ -122,6 +131,7 @@ export function createGameState(session: GameSession): GameState {
     trade: createTradeState(session.world.coins.length),
     event: null,
     endReason: null,
+    eventLog: [],
   };
 }
 
@@ -236,11 +246,18 @@ export function stepGame(session: GameSession, state: GameState, elapsedMs: numb
         trade,
         event: { eventId: event.id, fillsAtOpen: trade.fills.length },
         endReason: null,
+        eventLog: state.eventLog,
       };
     }
   }
   if (clock.phase === 'ended') {
-    return { clock, trade: settleOrders(trade), event: null, endReason: 'complete' };
+    return {
+      clock,
+      trade: settleOrders(trade),
+      event: null,
+      endReason: 'complete',
+      eventLog: state.eventLog,
+    };
   }
   return { ...state, clock, trade };
 }
@@ -318,7 +335,22 @@ export function chooseEvent(
 /** [주문 완료하고 재개] (직접 주문을 마침): 원래 배속으로 재생. 모달 중이 아니면 그대로 */
 export function resumeEvent(state: GameState): GameState {
   if (!state.event) return state;
-  return { ...state, clock: closeEvent(state.clock), event: null };
+  return {
+    ...state,
+    clock: closeEvent(state.clock),
+    event: null,
+    eventLog: closedEventLog(state),
+  };
+}
+
+/** 모달 중이면 그 모달을 닫힌 목록에 더한 목록, 아니면 그대로 */
+function closedEventLog(state: GameState): readonly EventLogEntry[] {
+  if (!state.event) return state.eventLog;
+  const { eventId, fillsAtOpen } = state.event;
+  return [
+    ...state.eventLog,
+    { eventId, fillsFrom: fillsAtOpen, fillsTo: state.trade.fills.length },
+  ];
 }
 
 /** 이번 이벤트에서 직접 주문으로 체결된 건수 (S-04b 안내 줄). 모달 중이 아니면 0 */
@@ -337,6 +369,8 @@ export function quitGame(state: GameState): GameState {
     trade: settleOrders(state.trade),
     event: null,
     endReason: 'quit',
+    // 모달 중에 그만두면 이번 모달의 직접 주문(이미 체결됨)까지 닫힌 모달로 남긴다
+    eventLog: closedEventLog(state),
   };
 }
 
