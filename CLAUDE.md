@@ -12,7 +12,7 @@
 React 19 + Vite 8 + TypeScript 6.0(strict), Zustand 5, React Router 8(데이터 라우터 `createBrowserRouter`), lightweight-charts, Vitest 5 + Testing Library + fast-check,
 Node 24.22.3(`.nvmrc`) + npm, GitHub Actions, Vercel.
 - TypeScript 7은 typescript-eslint가 지원할 때까지 쓰지 않는다 (D-36). lock은 `.nvmrc`의 Node에 포함된 npm으로만 만든다 (D-51).
-- 결과·기록 화면 그래프 라이브러리는 7단계에서 정한다. 그 전에 추가하지 않는다.
+- 결과·기록 화면 그래프는 라이브러리 없이 SVG로 그린다 (디자인 시스템 ResultGraph 명세).
 
 ## 명령어
 
