@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { GameScreen } from '@/components/game/GameScreen';
 import { LoadingScreen } from '@/components/game/LoadingScreen';
-import { useClockPhase, useGameActions, useQuitOpen } from '@/store/gameStore';
+import { useClockPhase, useGameActions, useLatestResult, useQuitOpen } from '@/store/gameStore';
+import type { ResultNavigationState } from './ResultPage';
 import styles from './PlayPage.module.css';
 
 // 게임 라우트 (/play): 판의 수명을 맡는다 (conventions 4장 "판의 수명").
@@ -12,7 +13,7 @@ import styles from './PlayPage.module.css';
 // - 재생·일시정지·이벤트 모달 중 새로고침·창 닫기는 브라우저 경고 (PROCESS 3장, D-101)
 // - 뒤로 가기·주소 이동은 준비 상태(S-04에 들어간 뒤)까지 막고 그만두기 확인 창(S-04b)을 띄운다 (PROCESS 3장, D-112).
 //   [그만두기]면 결과로, [계속하기]면 이동 취소
-// - 판이 끝나면 임시 결과 /result/latest로 (D-98 ⑤. 결과 화면 S-05는 7단계)
+// - 판이 끝나면 저장한 기록 id의 결과로 (저장에 실패하면 /result/latest, D-114 ⑨)
 export function PlayPage() {
   const [params, setParams] = useSearchParams();
   const seed = params.get('seed');
@@ -77,12 +78,17 @@ export function PlayPage() {
     wasOpen.current = quitOpen;
   }, [quitOpen, blocker]);
 
-  // 마지막 캔들이 끝나거나 그만두면(정산까지 끝남) 임시 결과로. 뒤로 가기로 끝난 판에 돌아오지 않게 replace (PROCESS 3장).
+  // 마지막 캔들이 끝나거나 그만두면(정산·저장까지 끝남) 결과로. 뒤로 가기로 끝난 판에 돌아오지 않게 replace (PROCESS 3장).
+  // 결과는 판이 끝날 때 같은 set으로 store에 들어온다. { fresh }가 있어야 결과 화면이 연출을 보인다.
   // useBlocker보다 뒤에 두어야 막기 조건이 먼저 풀린 뒤 이동한다 (effect는 선언 순서로 실행)
   const navigate = useNavigate();
+  const result = useLatestResult();
   useEffect(() => {
-    if (phase === 'ended') void navigate('/result/latest', { replace: true });
-  }, [phase, navigate]);
+    if (phase !== 'ended' || !result) return;
+    const state: ResultNavigationState = { fresh: true };
+    const path = result.saved ? `/result/${result.record.id}` : '/result/latest';
+    void navigate(path, { replace: true, state });
+  }, [phase, result, navigate]);
 
   useEffect(() => {
     if (!guard) return;

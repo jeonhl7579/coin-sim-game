@@ -74,6 +74,27 @@ export function formatRate(ratio: number): { text: string; direction: Direction 
   return { text, direction: ratio > 0 ? 'up' : 'down' };
 }
 
+/** 수익률 차이 (%p, S-05 "내 매매가 8.2%p 더 나았어요"): 절대값, 소수 한 자리 */
+export function formatRatePoint(ratio: number): string {
+  return `${RATE.format(Math.abs(ratio) * 100)}%p`;
+}
+
+const BOUND = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+
+/** 등급 눈금의 경계 (S-05): 0.3 → "+30%", −0.05 → "−5%", 가장 낮은 등급(null) → "미만" */
+export function formatGradeBound(min: number | null): string {
+  if (min === null) return '미만';
+  const digits = BOUND.format(Math.abs(min) * 100);
+  return `${min < 0 ? '−' : '+'}${digits}%`;
+}
+
+/** 기록 시각 (S-05 지난 기록, S-06 날짜): 이 기기 시간대의 "2026-11-16 21:40" */
+export function formatRecordDate(at: number): string {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
 /** 수수료율 표시 (0.05%) */
 export function formatFeeRate(): string {
   return `${QUANTITY.format(MONEY.feeRate * 100)}%`;

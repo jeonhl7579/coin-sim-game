@@ -108,6 +108,14 @@ export function pointTicks(endTick: number): number[] {
   return ticks;
 }
 
+/**
+ * 기록의 총자산 점 틱 (S-05 시각 라벨): 기록에는 끝낸 캔들 수만 있으므로 마지막 점을 그 캔들의 끝으로 본다.
+ * 캔들 도중에 그만둔 판도 라벨은 캔들 단위라 시각이 정시로 보인다
+ */
+export function recordPointTicks(endCandle: number): number[] {
+  return pointTicks(endCandle * SUBSTEPS - 1);
+}
+
 /** 체결들을 차례로 적용하며 점마다 총자산(원, 내림)을 잰다. 체결 내역은 틱 순서다 */
 function assetPoints(
   session: GameSession,

@@ -4,7 +4,7 @@ import { MainPage } from '@/pages/MainPage';
 import { PlayPage } from '@/pages/PlayPage';
 import { RecordsPage } from '@/pages/RecordsPage';
 import { RootLayout } from '@/pages/RootLayout';
-import { ResultPage } from '@/pages/ResultPage';
+import { ResultPage, resultLoader } from '@/pages/ResultPage';
 
 // 경로: conventions.md 3장. 루트 errorElement: D-34
 export const router = createBrowserRouter([
@@ -15,7 +15,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <MainPage /> },
       { path: 'play', element: <PlayPage /> },
-      { path: 'result/:recordId', element: <ResultPage /> },
+      { path: 'result/:recordId', element: <ResultPage />, loader: resultLoader },
       { path: 'records', element: <RecordsPage /> },
     ],
   },

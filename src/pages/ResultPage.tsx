@@ -1,66 +1,64 @@
-import { Link, useParams } from 'react-router';
-import {
-  useClockPhase,
-  useEndReason,
-  useProgress,
-  useTotalAssetText,
-  useTotalReturn,
-} from '@/store/gameStore';
+import { useMemo } from 'react';
+import { Link, useLoaderData, useLocation, useParams, type LoaderFunctionArgs } from 'react-router';
+import { ResultScreen } from '@/components/result/ResultScreen';
+import type { GameRecord } from '@/game/records';
+import { useLatestResult } from '@/store/gameStore';
+import { readRecord } from '@/store/recordsStorage';
+import { toResultView } from '@/store/resultView';
 import styles from './ResultPage.module.css';
 
-// /result/:recordId. 5단계는 방금 끝난 판의 임시 결과(/result/latest: 총자산·수익률)만 보여 준다 (D-98 ⑤).
-// 결과 화면 S-05(그래프, 등급, 끝까지 보유와 비교)와 지난 기록은 7단계에서 이 자리에 만든다. 문구는 임시 (D-104)
-// 도중에 그만둔 판은 칩 "중도 종료 · 212/600 캔들"을 보인다 (S-04b, SCREENS 4장 S-05 칩)
+// /result/:recordId (S-05, conventions 3장, D-114 ⑨).
+// - 방금 끝난 판: 게임이 저장한 기록 id(저장에 실패하면 latest)로 { fresh: true } 상태와 함께 replace 이동한다.
+//   store의 결과와 id가 같으면 연출과 함께 보인다
+// - 그 밖(새로고침, 기록 목록에서 들어옴, 뒤로·앞으로): loader가 저장소에서 읽은 지난 기록. 연출 없이 [목록으로]
+// - 둘 다 없으면 "보여 줄 결과가 없어요" (D-104의 임시 문구 그대로)
+
+interface LoaderData {
+  record: GameRecord | null;
+}
+
+/** 지난 기록을 저장소에서 읽는다 (conventions 3장: 지난 결과는 loader가 recordsStorage로) */
+export function resultLoader({ params }: LoaderFunctionArgs): LoaderData {
+  const id = params.recordId;
+  return { record: id && id !== 'latest' ? readRecord(id) : null };
+}
+
+/** 게임에서 결과로 올 때 넘기는 이동 상태 */
+export interface ResultNavigationState {
+  fresh: true;
+}
+
 export function ResultPage() {
   const { recordId } = useParams();
-  const ended = useClockPhase() === 'ended';
-  const total = useTotalAssetText();
-  const change = useTotalReturn();
-  const hasResult = recordId === 'latest' && ended;
-  const quit = useEndReason() === 'quit';
-  const progress = useProgress();
+  const loaded = useLoaderData<LoaderData | undefined>();
+  const latest = useLatestResult();
+  const location = useLocation();
+  const fresh =
+    latest !== null &&
+    (location.state as Partial<ResultNavigationState> | null)?.fresh === true &&
+    (recordId === 'latest' || recordId === latest.record.id)
+      ? latest
+      : null;
+  const record = fresh?.record ?? loaded?.record ?? null;
+  const view = useMemo(() => (record ? toResultView(record) : null), [record]);
 
+  if (view) {
+    return (
+      <ResultScreen
+        key={view.id}
+        view={view}
+        mode={fresh ? 'new' : 'past'}
+        saved={fresh ? fresh.saved : true}
+      />
+    );
+  }
   return (
     <main className={styles.screen}>
       <div className={styles.column}>
-        <h1 className={`title-lg ${styles.title}`}>
-          {hasResult ? '판이 끝났어요' : '보여 줄 결과가 없어요'}
-        </h1>
-        {hasResult && quit && (
-          <span className={`cs-chip label ${styles.chip}`}>
-            중도 종료 · {progress.current}/{progress.total} 캔들
-          </span>
-        )}
-        {hasResult && (
-          <div className={styles.lines}>
-            <hr className="cs-divider" />
-            <div className={styles.line}>
-              <span className={`body ${styles.sub}`}>최종 총자산</span>
-              <span className="num-lg">{total}</span>
-            </div>
-            <hr className="cs-divider" />
-            <div className={styles.line}>
-              <span className={`body ${styles.sub}`}>수익률</span>
-              <span className={`cs-delta cs-delta--${change.direction} num-lg`}>{change.text}</span>
-            </div>
-          </div>
-        )}
-        <div className={styles.actions}>
-          {hasResult && (
-            <Link
-              to="/play"
-              className={`cs-btn cs-btn--primary cs-btn--lg cs-btn--block heading ${styles.link}`}
-            >
-              다시 하기
-            </Link>
-          )}
-          <Link
-            to="/"
-            className={`cs-btn cs-btn--block body-strong ${hasResult ? '' : 'cs-btn--primary'} ${styles.link}`}
-          >
-            메인
-          </Link>
-        </div>
+        <h1 className={`title-lg ${styles.title}`}>보여 줄 결과가 없어요</h1>
+        <Link to="/" className={`cs-btn cs-btn--primary cs-btn--block body-strong ${styles.link}`}>
+          메인
+        </Link>
       </div>
     </main>
   );

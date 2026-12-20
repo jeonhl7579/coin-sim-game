@@ -6,7 +6,7 @@ import fixture from '@tests/fixtures/stats.small.json';
 import { loadGameStatsMock } from '@tests/statsMock';
 import type { StatsFile } from '@/engine/statsSchema';
 import { PlayPage } from '@/pages/PlayPage';
-import { ResultPage } from '@/pages/ResultPage';
+import { ResultPage, resultLoader } from '@/pages/ResultPage';
 import { useClockPhase, useGameActions, type GameActions } from '@/store/gameStore';
 
 const loadGameStats = loadGameStatsMock;
@@ -17,7 +17,7 @@ function renderPlay(url = '/play?seed=7') {
   router = createMemoryRouter(
     [
       { path: '/play', element: <PlayPage /> },
-      { path: '/result/:recordId', element: <ResultPage /> },
+      { path: '/result/:recordId', element: <ResultPage />, loader: resultLoader },
     ],
     { initialEntries: [url] },
   );
@@ -141,8 +141,8 @@ describe('S-03 로딩', () => {
   });
 });
 
-describe('판 끝 (D-98 ⑤)', () => {
-  it('마지막 캔들이 끝나면 임시 결과 /result/latest로 바꿔 이동한다 (총자산·수익률)', async () => {
+describe('판 끝 (D-114 ⑨)', () => {
+  it('마지막 캔들이 끝나면 저장한 기록의 결과(/result/<id>)로 바꿔 이동한다', async () => {
     // 프레임 콜백을 직접 부른다: 큰 시각을 한 번 넘기면 밀린 틱을 모두 처리해 판이 끝난다 (D-100)
     let frame: FrameRequestCallback | null = null;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -156,11 +156,13 @@ describe('판 끝 (D-98 ⑤)', () => {
     run(() => actions.play());
     run(() => frame?.(0));
     run(() => frame?.(10_000_000));
-    await screen.findByRole('heading', { name: '판이 끝났어요' });
-    expect(router.state.location.pathname).toBe('/result/latest');
+    await screen.findByRole('heading', { name: '결과' });
+    expect(router.state.location.pathname).toMatch(/^\/result\/\d+-7$/);
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(screen.getByText('최종 총자산')).toBeInTheDocument();
+    // 방금 끝난 판: 지난 기록 표시 없이 [다시 하기]·[메인]·[기록 보기]
+    expect(screen.queryByText('지난 기록')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '다시 하기' })).toHaveAttribute('href', '/play');
+    expect(screen.getByRole('link', { name: '기록 보기' })).toHaveAttribute('href', '/records');
   });
 });
 
@@ -170,7 +172,7 @@ describe('뒤로 가기 막기 (S-04b)', () => {
       [
         { path: '/', element: <p>메인 화면</p> },
         { path: '/play', element: <PlayPage /> },
-        { path: '/result/:recordId', element: <ResultPage /> },
+        { path: '/result/:recordId', element: <ResultPage />, loader: resultLoader },
       ],
       { initialEntries: ['/', '/play?seed=7'], initialIndex: 1 },
     );
@@ -194,8 +196,8 @@ describe('뒤로 가기 막기 (S-04b)', () => {
 
     await act(() => router.navigate(-1));
     run(() => within(dialog()).getByRole('button', { name: '그만두기' }).click());
-    await screen.findByRole('heading', { name: '판이 끝났어요' });
-    expect(router.state.location.pathname).toBe('/result/latest');
+    await screen.findByRole('heading', { name: '결과' });
+    expect(router.state.location.pathname).toMatch(/^\/result\/\d+-7$/);
     expect(screen.getByText(/^중도 종료 · \d+\/600 캔들$/)).toBeInTheDocument();
   });
 
@@ -206,8 +208,9 @@ describe('뒤로 가기 막기 (S-04b)', () => {
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe('/play');
     run(() => within(dialog()).getByRole('button', { name: '그만두기' }).click());
-    await screen.findByRole('heading', { name: '판이 끝났어요' });
+    await screen.findByRole('heading', { name: '결과' });
     expect(screen.getByText('중도 종료 · 0/600 캔들')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '매매 없음' })).toBeInTheDocument();
   });
 
   it('로딩 화면(카드 공개)에서는 막지 않는다 (확인 창을 그릴 화면이 없음)', async () => {
@@ -219,7 +222,7 @@ describe('뒤로 가기 막기 (S-04b)', () => {
   });
 });
 
-describe('임시 결과', () => {
+describe('결과가 없을 때', () => {
   it('끝난 판이 없으면 [메인]만', () => {
     router = createMemoryRouter([{ path: '/result/:recordId', element: <ResultPage /> }], {
       initialEntries: ['/result/latest'],
