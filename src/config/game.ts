@@ -71,3 +71,11 @@ export const GRADE = {
 export const RESULT = {
   responseHorizonCandles: 24,
 } as const;
+
+/**
+ * 기록 (F-23, data-spec 9장, D-114)
+ * - maxRecords: 보관하는 최근 판 수. 넘으면 오래된 판부터 지운다 [테스트 후 결정] PT-29
+ */
+export const RECORDS = {
+  maxRecords: 100,
+} as const;

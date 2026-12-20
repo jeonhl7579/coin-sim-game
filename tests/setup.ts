@@ -50,5 +50,7 @@ vi.mock('lightweight-charts', () => {
 afterEach(() => {
   cleanup();
   resetGameStore(); // D-29
+  // 판이 끝나면 store가 기록을 저장한다 (recordsStorage). 테스트끼리 기록이 섞이지 않게 지운다
+  localStorage.clear();
   vi.clearAllMocks();
 });

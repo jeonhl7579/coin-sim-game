@@ -21,6 +21,7 @@ import {
   useGameError,
   useGameStatus,
   useHolding,
+  useLatestResult,
   useNewsRows,
   useOpenEvent,
   useSpeed,
@@ -28,6 +29,7 @@ import {
   useTotalAssetText,
   useTotalReturn,
 } from './gameStore';
+import { readRecords } from './recordsStorage';
 
 const loadGameStats = loadGameStatsMock;
 
@@ -407,5 +409,54 @@ describe('뉴스 피드 (F-36)', () => {
     rows.rerender();
     expect(tick()).toBeGreaterThan(0);
     expect(rows.result.current).toBe(before);
+  });
+});
+
+describe('결과와 기록 (P-5, P-6, D-114)', () => {
+  function latest() {
+    return renderHook(() => useLatestResult()).result.current;
+  }
+
+  it('마지막 캔들까지 가면 결과를 계산해 기록을 저장한다', async () => {
+    await start('7');
+    expect(latest()).toBeNull();
+    run(() => actions.setSpeed(3));
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(601_000));
+    const result = latest()!;
+    expect(result.saved).toBe(true);
+    expect(result.record).toMatchObject({ seed: 7, endReason: 'complete', endCandle: 600 });
+    expect(result.record.id).toBe(`${result.record.at}-7`);
+    expect(readRecords().records).toEqual([result.record]);
+  });
+
+  it('그만두면 그 시점으로 저장한다. 준비 상태에서 그만둔 판도 기록 (D-114 ⑥)', async () => {
+    await start('7');
+    run(() => void actions.placeOrder({ type: 'marketBuy', coinId: 0, amount: 1_000_000 }));
+    run(() => actions.quitGame());
+    const result = latest()!;
+    expect(result.record).toMatchObject({ endReason: 'quit', endCandle: 0, holdFrom: -1 });
+    expect(result.record.trades.buy).toBe(1);
+    expect(readRecords().records.map((r) => r.id)).toEqual([result.record.id]);
+    // 끝난 판에서 다시 눌러도 기록이 늘지 않는다
+    run(() => actions.quitGame());
+    expect(readRecords().records).toHaveLength(1);
+  });
+
+  it('저장에 실패해도 결과는 남고 실패를 알린다 (PROCESS 3장)', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('막힘', 'SecurityError');
+    });
+    await start('7');
+    run(() => actions.quitGame());
+    expect(latest()).toMatchObject({ saved: false, record: { endReason: 'quit' } });
+  });
+
+  it('새 판을 시작하면 지난 결과를 지운다', async () => {
+    await start('7');
+    run(() => actions.quitGame());
+    expect(latest()).not.toBeNull();
+    await start('7');
+    expect(latest()).toBeNull();
   });
 });
