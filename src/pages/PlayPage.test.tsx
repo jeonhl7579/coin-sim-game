@@ -7,7 +7,12 @@ import { loadGameStatsMock } from '@tests/statsMock';
 import type { StatsFile } from '@/engine/statsSchema';
 import { PlayPage } from '@/pages/PlayPage';
 import { ResultPage, resultLoader } from '@/pages/ResultPage';
-import { useClockPhase, useGameActions, type GameActions } from '@/store/gameStore';
+import {
+  useClockPhase,
+  useGameActions,
+  useLatestResult,
+  type GameActions,
+} from '@/store/gameStore';
 
 const loadGameStats = loadGameStatsMock;
 let actions: GameActions;
@@ -142,6 +147,23 @@ describe('S-03 로딩', () => {
 });
 
 describe('판 끝 (D-114 ⑨)', () => {
+  it('지난 판이 끝난 채로 다시 들어와도([다시 하기]·[시작하기]) 결과로 되돌아가지 않고 새 판을 시작한다', async () => {
+    // 지난 판: 시작해서 그만둠 → store에 끝난 판과 그 결과가 남아 있다
+    await act(() => actions.startGame({ seed: '7', tick: null }));
+    run(() => actions.quitGame());
+    const old = renderHook(() => useLatestResult()).result.current!;
+    renderPlay('/play?seed=7');
+    await screen.findByRole('list', { name: '코인 목록' });
+    expect(router.state.location.pathname).toBe('/play');
+    expect(phase()).toBe('ready');
+    // 새 판을 그만두면 새 판의 결과로
+    run(() => actions.quitGame());
+    await screen.findByRole('heading', { name: '결과' });
+    const fresh = renderHook(() => useLatestResult()).result.current!;
+    expect(fresh.record.id).not.toBe(old.record.id);
+    expect(router.state.location.pathname).toBe(`/result/${fresh.record.id}`);
+  });
+
   it('마지막 캔들이 끝나면 저장한 기록의 결과(/result/<id>)로 바꿔 이동한다', async () => {
     // 프레임 콜백을 직접 부른다: 큰 시각을 한 번 넘기면 밀린 틱을 모두 처리해 판이 끝난다 (D-100)
     let frame: FrameRequestCallback | null = null;
