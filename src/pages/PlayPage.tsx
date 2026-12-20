@@ -81,14 +81,17 @@ export function PlayPage() {
   // 마지막 캔들이 끝나거나 그만두면(정산·저장까지 끝남) 결과로. 뒤로 가기로 끝난 판에 돌아오지 않게 replace (PROCESS 3장).
   // 결과는 판이 끝날 때 같은 set으로 store에 들어온다. { fresh }가 있어야 결과 화면이 연출을 보인다.
   // useBlocker보다 뒤에 두어야 막기 조건이 먼저 풀린 뒤 이동한다 (effect는 선언 순서로 실행)
+  // 결과 화면에서 [다시 하기]·메인에서 [시작하기]로 들어오면 첫 렌더에는 아직 지난 판(끝남)과 그 결과가 store에 있다.
+  // 그 결과로 되돌아가지 않도록, 들어올 때 있던 결과는 이 화면의 판이 아니라고 본다 (7.6)
   const navigate = useNavigate();
   const result = useLatestResult();
+  const [previousResult] = useState(result);
   useEffect(() => {
-    if (phase !== 'ended' || !result) return;
+    if (phase !== 'ended' || !result || result === previousResult) return;
     const state: ResultNavigationState = { fresh: true };
     const path = result.saved ? `/result/${result.record.id}` : '/result/latest';
     void navigate(path, { replace: true, state });
-  }, [phase, result, navigate]);
+  }, [phase, result, previousResult, navigate]);
 
   useEffect(() => {
     if (!guard) return;
