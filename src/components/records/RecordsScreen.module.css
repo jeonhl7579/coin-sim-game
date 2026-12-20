@@ -1,0 +1,131 @@
+/* S-06 기록 목록 배치 (시안 S06Records): 머리 줄 / 요약 + 막대 / 표. 기본 구역(bg) */
+.screen {
+  box-sizing: border-box;
+  min-width: var(--size-viewport-min);
+  height: 100%;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background: var(--bg);
+  color: var(--ink);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.title {
+  margin: 0;
+}
+.spacer {
+  flex: 1;
+}
+.link {
+  text-decoration: none;
+}
+.reason {
+  margin: 0;
+}
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: var(--space-3);
+}
+.panel {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--surface);
+  border: var(--size-border) solid var(--line);
+  border-radius: var(--radius-md);
+}
+.bestLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.bestDate {
+  margin-left: auto;
+}
+/* 막대 영역: 칸마다 막대 하나, 0% 기준선 위(이익)·아래(손실) */
+.bars {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+}
+.baseline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: var(--size-border) solid var(--line-strong);
+}
+.slot {
+  position: relative;
+  display: block;
+  color: inherit;
+}
+.slot:focus-visible {
+  outline: var(--size-border-strong) solid var(--focus);
+}
+.bar {
+  position: absolute;
+  left: 20%;
+  width: 60%;
+}
+.slot:hover .bar {
+  opacity: 0.8;
+}
+.up {
+  background: var(--up);
+}
+.down {
+  background: var(--down);
+}
+.barLabel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* 표: 남는 높이를 채우고 넘치면 안에서 스크롤 */
+.tablePanel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: var(--size-border) solid var(--line);
+  border-radius: var(--radius-md);
+}
+.table {
+  --cs-cols: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+}
+.grade {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.emptyColumn {
+  width: var(--size-column);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.start {
+  margin-top: var(--space-3);
+}

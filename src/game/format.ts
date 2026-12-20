@@ -88,6 +88,11 @@ export function formatGradeBound(min: number | null): string {
   return `${min < 0 ? '−' : '+'}${digits}%`;
 }
 
+/** 기록 시각 짧게 (S-06 최고 기록): "11-15 22:30" */
+export function formatRecordShortDate(at: number): string {
+  return formatRecordDate(at).slice(5);
+}
+
 /** 기록 시각 (S-05 지난 기록, S-06 날짜): 이 기기 시간대의 "2026-11-16 21:40" */
 export function formatRecordDate(at: number): string {
   const d = new Date(at);

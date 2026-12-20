@@ -1,8 +1,8 @@
 import { createBrowserRouter } from 'react-router';
 import { ErrorPage } from '@/pages/ErrorPage';
-import { MainPage } from '@/pages/MainPage';
+import { MainPage, mainLoader } from '@/pages/MainPage';
 import { PlayPage } from '@/pages/PlayPage';
-import { RecordsPage } from '@/pages/RecordsPage';
+import { RecordsPage, recordsLoader } from '@/pages/RecordsPage';
 import { RootLayout } from '@/pages/RootLayout';
 import { ResultPage, resultLoader } from '@/pages/ResultPage';
 
@@ -13,10 +13,10 @@ export const router = createBrowserRouter([
     element: <RootLayout />,
     errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <MainPage /> },
+      { index: true, element: <MainPage />, loader: mainLoader },
       { path: 'play', element: <PlayPage /> },
       { path: 'result/:recordId', element: <ResultPage />, loader: resultLoader },
-      { path: 'records', element: <RecordsPage /> },
+      { path: 'records', element: <RecordsPage />, loader: recordsLoader },
     ],
   },
 ]);

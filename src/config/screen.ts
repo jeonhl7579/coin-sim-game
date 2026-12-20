@@ -15,3 +15,10 @@ export const MOBILE = {
 export const GAME_CLOCK = {
   startHour: 9,
 } as const;
+
+/**
+ * 기록 목록 (S-06): 판별 수익률 막대에 보이는 최근 판 수 [임시값] (SCREENS S-06 "최근 20판", PLAYTEST 항목 없음)
+ */
+export const RECORDS_VIEW = {
+  recentBars: 20,
+} as const;

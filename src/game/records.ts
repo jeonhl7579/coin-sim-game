@@ -2,9 +2,16 @@
 // localStorage 읽기·쓰기는 store/recordsStorage.ts만 한다 (D-24). 여기는 순수 함수다.
 
 import { RECORDS, type Grade } from '@/config/game';
+import { RECORDS_VIEW } from '@/config/screen';
 import type { PriceTickMode } from '@/config/candles';
 import { CANDLES, SUBSTEPS } from '@/config/world';
-import type { GameResult, TradeMark, TradeSummary, Drawdown } from './scoring';
+import {
+  returnOf,
+  type Drawdown,
+  type GameResult,
+  type TradeMark,
+  type TradeSummary,
+} from './scoring';
 import { isValidSeed, type EndReason, type GameSession } from './session';
 
 /** 가장 많이 번·잃은 코인 (기록에는 티커로 남긴다) */
@@ -111,6 +118,57 @@ export function parseRecords(text: string | null): ParsedRecords {
     } else broken += 1;
   }
   return { records, broken };
+}
+
+// ── 기록 요약 (S-02, S-06) ───────────────────────────────
+
+const GRADE_ORDER: readonly Grade[] = ['S', 'A', 'B', 'C', 'D'];
+
+/** 기록 정렬: 최신순 / 수익률순 (S-06). 수익률이 같으면 최신이 위 */
+export type RecordSort = 'latest' | 'return';
+
+export interface RecordsSummary {
+  /** 최고 기록 = 최종 자산이 가장 큰 판. 같으면 먼저 낸 판 */
+  best: GameRecord | null;
+  /** 가장 높은 등급 (S-02). 등급은 저장할 때 정했으므로 최고 기록의 등급과 다를 수 있다 */
+  bestGrade: Grade | null;
+  /** 가장 최근 판 (S-02 최근 수익률) */
+  latest: GameRecord | null;
+  /** 평균 수익률 (중도 종료 포함). 기록이 없으면 null */
+  averageReturn: number | null;
+  /** 등급별 판 수 */
+  distribution: Record<Grade, number>;
+}
+
+/** 기록 요약. records는 저장 순서(오래된 것이 앞) */
+export function summarizeRecords(records: readonly GameRecord[]): RecordsSummary {
+  const distribution: Record<Grade, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 };
+  let best: GameRecord | null = null;
+  let sum = 0;
+  for (const record of records) {
+    distribution[record.grade] += 1;
+    if (!best || record.finalAsset > best.finalAsset) best = record;
+    sum += returnOf(record.finalAsset);
+  }
+  return {
+    best,
+    bestGrade: GRADE_ORDER.find((g) => distribution[g] > 0) ?? null,
+    latest: records.at(-1) ?? null,
+    averageReturn: records.length > 0 ? sum / records.length : null,
+    distribution,
+  };
+}
+
+/** 표에 보일 순서. 저장 순서는 그대로 두고 새 배열을 돌려준다 */
+export function sortRecords(records: readonly GameRecord[], sort: RecordSort): GameRecord[] {
+  const latestFirst = [...records].reverse();
+  if (sort === 'latest') return latestFirst;
+  return latestFirst.sort((a, b) => b.finalAsset - a.finalAsset);
+}
+
+/** 판별 수익률 막대의 판: 최근 RECORDS_VIEW.recentBars판, 오래된 것이 앞 */
+export function recentRecords(records: readonly GameRecord[]): GameRecord[] {
+  return records.slice(-RECORDS_VIEW.recentBars);
 }
 
 // ── 형식 검사 (data-spec 9.3) ───────────────────────────────

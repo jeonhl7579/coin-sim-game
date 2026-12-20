@@ -9,7 +9,10 @@ import {
   createRecord,
   isGameRecord,
   parseRecords,
+  recentRecords,
   recordId,
+  sortRecords,
+  summarizeRecords,
   type GameRecord,
 } from './records';
 import { scoreGame } from './scoring';
@@ -188,5 +191,49 @@ describe('기록 더하기 (PT-29)', () => {
     expect(next.at(-1)!.at).toBe(1000);
     expect(addRecord([small(1), small(2)], small(3), 2).map((r) => r.at)).toEqual([2, 3]);
     expect(addRecord([], small(1))).toEqual([small(1)]);
+  });
+});
+
+describe('기록 요약 (S-02, S-06)', () => {
+  /** 최종 자산과 등급만 다른 기록 (저장 순서 = at 순서) */
+  function made(at: number, finalAsset: number, grade: GameRecord['grade']): GameRecord {
+    return { ...small(at), finalAsset, equity: [finalAsset], grade };
+  }
+  const records = [
+    made(1, 11_000_000, 'B'),
+    made(2, 9_000_000, 'D'),
+    made(3, 13_100_000, 'S'),
+    made(4, 13_100_000, 'S'),
+    made(5, 10_000_000, 'C'),
+  ];
+
+  it('최고 기록(같으면 먼저 낸 판), 최고 등급, 최근 판, 평균 수익률, 등급 분포', () => {
+    const summary = summarizeRecords(records);
+    expect(summary.best!.at).toBe(3);
+    expect(summary.bestGrade).toBe('S');
+    expect(summary.latest!.at).toBe(5);
+    expect(summary.averageReturn).toBeCloseTo((0.1 - 0.1 + 0.31 + 0.31 + 0) / 5, 12);
+    expect(summary.distribution).toEqual({ S: 2, A: 0, B: 1, C: 1, D: 1 });
+    expect(summarizeRecords([])).toEqual({
+      best: null,
+      bestGrade: null,
+      latest: null,
+      averageReturn: null,
+      distribution: { S: 0, A: 0, B: 0, C: 0, D: 0 },
+    });
+  });
+
+  it('정렬: 최신순, 수익률순(같으면 최신이 위). 저장 순서는 그대로', () => {
+    expect(sortRecords(records, 'latest').map((r) => r.at)).toEqual([5, 4, 3, 2, 1]);
+    expect(sortRecords(records, 'return').map((r) => r.at)).toEqual([4, 3, 1, 5, 2]);
+    expect(records.map((r) => r.at)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('막대는 최근 20판, 오래된 것이 앞', () => {
+    const many = Array.from({ length: 25 }, (_, i) => small(i));
+    const recent = recentRecords(many);
+    expect(recent).toHaveLength(20);
+    expect(recent[0]!.at).toBe(5);
+    expect(recent.at(-1)!.at).toBe(24);
   });
 });
