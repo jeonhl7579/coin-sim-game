@@ -1,0 +1,33 @@
+/* S-05 매매 그래프 영역 (디자인 시스템 ResultGraph). 색·선은 components.css 사본의 cs-graph__* */
+.graph {
+  flex: 1;
+  min-height: 0;
+}
+.ddLabel {
+  color: var(--ink);
+}
+/* 시작·끝 금액: 선 위쪽에 붙인다 (시안 S05Result) */
+/* 선 위에 글자를 직접 두지 않고 surface 바탕에 쓴다 (디자인 시스템 ResultGraph) */
+.amount {
+  position: absolute;
+  white-space: nowrap;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+/* 위: 시안대로 점 위. 아래: 매수 ▲(선 아래)보다 더 아래 */
+.start {
+  left: 0;
+  --shift-x: 0%;
+  color: var(--ink-sub);
+}
+.end {
+  --shift-x: -100%;
+  color: var(--ink);
+}
+.above {
+  transform: translate(var(--shift-x), -160%);
+}
+.below {
+  transform: translate(var(--shift-x), 130%);
+}

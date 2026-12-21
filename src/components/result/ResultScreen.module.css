@@ -1,0 +1,82 @@
+/* S-05 결과 배치 (시안 S05Result): 머리 줄 / 그래프 + 도장 열 / 카드 3개 / 버튼. 기본 구역(bg) */
+.screen {
+  box-sizing: border-box;
+  min-width: var(--size-viewport-min);
+  height: 100%;
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  background: var(--bg);
+  color: var(--ink);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.title {
+  margin: 0;
+}
+.spacer {
+  flex: 1;
+}
+.reason {
+  margin: 0;
+}
+/* 그래프 + 오른쪽 도장 열이 남는 높이를 채운다 */
+.board {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  background: var(--surface);
+  border: var(--size-border) solid var(--line);
+  border-radius: var(--radius-md);
+}
+.graphColumn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.legend {
+  min-height: var(--size-control-sm);
+}
+.ink {
+  color: var(--ink);
+}
+/* 범례 기호의 색만 (cs-delta는 ▲▼를 스스로 붙여 기호가 겹친다) */
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+.empty {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+.text {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+/* ⑤ 전에는 버튼을 숨긴다 (자리는 차지, 포커스 안 됨) */
+.hidden {
+  visibility: hidden;
+}
+.link {
+  text-decoration: none;
+}

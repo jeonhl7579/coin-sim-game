@@ -12,7 +12,7 @@ import {
   runChoice,
 } from './events';
 import { feeOf, floorQuantity, floorWon, maxBuyAmount } from './money';
-import { placeLimit, placeMarketBuy } from './orders';
+import { maxMarketBuyAmount, placeLimit, placeMarketBuy, placeMarketSell } from './orders';
 import { availableQuantity, createTradeState } from './portfolio';
 import type { MarketView, TradeState } from './types';
 
@@ -240,5 +240,33 @@ describe('runChoice: 추가 매수, 그대로 보유', () => {
       fills: [],
       state: empty,
     });
+  });
+});
+
+describe('큰 수량 (싼 코인에 전액, 7.7)', () => {
+  it('보유가 100만 개를 넘어도 [전량 매도]가 보유 전부를 판다', () => {
+    const cheap: MarketView = { tick: TICK, priceTick: 'none', price: () => 1.617 };
+    const bought = placeMarketBuy(createTradeState(COINS), 7, 9_990_000, cheap);
+    if (!bought.ok) throw new Error(JSON.stringify(bought.reason));
+    const held = availableQuantity(bought.state, 7);
+    expect(held).toBeGreaterThan(6_000_000);
+    const outcome = runChoice(marketEvent, bought.state, 'sellAll', cheap);
+    expect(outcome.ok).toBe(true);
+    expect(outcome.fills[0]!.quantity).toBe(held);
+    expect(outcome.state.holdings[7]!.quantity).toBe(0);
+  });
+
+  it('싼 코인에 현금 전부 매수(100%)와 전량 매도가 거부되지 않는다', () => {
+    // 고치기 전: 0.05~15원 2만 개 가격에서 매수 24번, 전량 매도 5,384번 거부
+    for (const price of [0.0512, 0.4173, 1.617, 3.333, 9.075, 14.99]) {
+      const at: MarketView = { tick: TICK, priceTick: 'none', price: () => price };
+      const start = createTradeState(COINS);
+      const bought = placeMarketBuy(start, 7, maxMarketBuyAmount(start), at);
+      expect(bought.ok).toBe(true);
+      if (!bought.ok) continue;
+      const all = floorQuantity(availableQuantity(bought.state, 7) * 1);
+      const sold = placeMarketSell(bought.state, 7, all, at);
+      expect(sold.ok).toBe(true);
+    }
   });
 });

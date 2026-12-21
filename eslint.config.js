@@ -188,7 +188,8 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/store/recordsStorage.ts'],
+    // 저장소 테스트는 저장된 값을 직접 넣고 확인한다
+    files: ['src/store/recordsStorage.ts', 'src/store/recordsStorage.test.ts'],
     rules: { 'no-restricted-globals': ['error', storageGlobal('sessionStorage')] },
   },
   {

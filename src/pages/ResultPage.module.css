@@ -1,4 +1,4 @@
-/* 임시 결과 (D-98 ⑤): 기본 구역, 가운데 한 열. S-05는 7단계 */
+/* 보여 줄 결과가 없을 때 (D-104): 기본 구역, 가운데 한 열. 결과 화면 배치는 components/result/ResultScreen */
 .screen {
   box-sizing: border-box;
   min-height: 100%;
@@ -18,29 +18,7 @@
   margin: 0;
   text-align: center;
 }
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.sub {
-  margin: 0;
-  color: var(--ink-sub);
-}
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
 .link {
   box-sizing: border-box;
   text-decoration: none;
-}
-.chip {
-  align-self: center;
 }

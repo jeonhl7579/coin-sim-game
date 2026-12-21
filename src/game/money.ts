@@ -44,10 +44,21 @@ export function sellAmount(price: number, quantity: number): number {
   return floorWon(price * quantity);
 }
 
-/** 주문 수량: 소수 자릿수 아래를 내린다 */
+/**
+ * 주문 수량: 소수 MONEY.quantityDecimals자리 아래를 내린다. 결과는 원래 수량보다 크지 않고,
+ * 소수 8자리에 맞는 수량(보유량 등)은 그대로다. 0.29 × 1e8 = 28999999.999999996처럼 곱셈 오차로 모자라도 0.29.
+ * 금액처럼 값에 비례한 여유(slack)를 더하면, 수량은 1억 배 한 값이라 보유가 100만 개를 넘을 때 여유가 몇 자리가 되어
+ * 내림이 올림이 된다 (6,249,053.80821295 → …301, 전량 매도 거부, 7.7).
+ * 약 4,500만 개 이상(1원 미만 코인)은 부동소수가 소수 8자리를 담지 못해 그대로 둔다
+ */
 export function floorQuantity(quantity: number): number {
   const scaled = quantity * QUANTITY_SCALE;
-  return noNegativeZero(Math.floor(scaled + slack(scaled)) / QUANTITY_SCALE);
+  if (!(Math.abs(scaled) < 2 ** 52)) return quantity;
+  // k ÷ 1e8(부동소수)이 원래 수량 이하인 가장 큰 k. 가장 가까운 값에서 앞뒤 한두 자리만 본다
+  let units = Math.round(scaled);
+  while (units / QUANTITY_SCALE > quantity) units -= 1;
+  while ((units + 1) / QUANTITY_SCALE <= quantity) units += 1;
+  return noNegativeZero(units / QUANTITY_SCALE);
 }
 
 /**

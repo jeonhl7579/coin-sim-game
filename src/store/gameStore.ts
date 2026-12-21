@@ -64,7 +64,10 @@ import {
   type OrderAction,
 } from '@/game/session';
 import { tiedCash } from '@/game/portfolio';
+import { createRecord, type GameRecord } from '@/game/records';
+import { scoreGame } from '@/game/scoring';
 import type { Fill, Holding, LimitOrder, OrderResult, Side } from '@/game/types';
+import { saveRecord } from './recordsStorage';
 
 // 게임 store (ViewModel, D-22). game을 React에 연결하고 게임 시계의 실제 타이머(rAF)를 둔다 (conventions 4장).
 // D-25: 도메인별 store 하나. D-26: store 훅 자체는 export하지 않고,
@@ -83,6 +86,12 @@ export interface LoadError {
   message: string;
 }
 
+/** 방금 끝난 판의 결과 (S-05): 기록과 저장 성공 여부. 저장에 실패해도 결과는 보인다 (PROCESS 3장) */
+export interface LatestResult {
+  record: GameRecord;
+  saved: boolean;
+}
+
 interface GameStoreState {
   status: LoadStatus;
   /** 불러오기·생성 실패 (S-03 안내) */
@@ -99,6 +108,8 @@ interface GameStoreState {
   eventPrompted: boolean;
   /** 그만두기 확인 창(S-04b)이 열렸는지. 상단바 [그만두기]와 뒤로 가기 차단이 함께 쓴다 */
   quitOpen: boolean;
+  /** 판이 끝나면 결과를 계산해 저장한 기록. 새 판을 시작하면 지운다 */
+  result: LatestResult | null;
 }
 
 const initialState: GameStoreState = {
@@ -111,6 +122,7 @@ const initialState: GameStoreState = {
   eventCollapsed: false,
   eventPrompted: false,
   quitOpen: false,
+  result: null,
 };
 
 /** 모달을 끝낸 방법 (재개 토스트 제목). 액션이 상태를 바꾸기 직전에 적고 체결 구독이 읽는다 */
@@ -140,6 +152,8 @@ function onFrame(now: number): void {
   // 이벤트 모달이 뜨면 시트를 펼친 상태로 (set은 한 번)
   if (next.clock.phase === 'event') {
     useGameStore.setState({ game: next, eventCollapsed: false, eventPrompted: false });
+  } else if (next.clock.phase === 'ended') {
+    useGameStore.setState({ game: next, result: finishGame(session, next) });
   } else if (next !== game) useGameStore.setState({ game: next });
   if (next.clock.phase === 'playing') frame = requestAnimationFrame(onFrame);
   else lastTime = null;
@@ -155,6 +169,15 @@ function stopTimer(): void {
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
   lastTime = null;
+}
+
+/**
+ * 판이 끝났을 때 (P-5, P-6): 결과를 계산하고 기록을 저장한다. 끝난 시각은 여기서 정한다 (conventions 4장).
+ * 저장에 실패해도 결과는 돌려준다
+ */
+function finishGame(session: GameSession, game: GameState): LatestResult {
+  const record = createRecord(session, scoreGame(session, game), Date.now());
+  return { record, saved: saveRecord(record) };
 }
 
 function randomSeed(): number {
@@ -310,8 +333,13 @@ const actions = {
   /** 그만두기 (P-6, S-04b): 그 시점 가격으로 정산하고 끝낸다. 결과 화면 이동은 PlayPage가 한다 */
   quitGame: (): void => {
     stopTimer();
-    updateGame((game) => quitGameState(game));
-    useGameStore.setState({ quitOpen: false });
+    const { session, game } = useGameStore.getState();
+    const next = game && quitGameState(game);
+    if (!session || !game || !next || next === game) {
+      useGameStore.setState({ quitOpen: false });
+      return;
+    }
+    useGameStore.setState({ game: next, quitOpen: false, result: finishGame(session, next) });
   },
 
   selectCoin: (coinId: number): void => {
@@ -794,6 +822,11 @@ export function useQuitOpen(): boolean {
 }
 
 /** 판이 끝난 이유 (임시 결과의 "중도 종료"). 끝나지 않았거나 판이 없으면 null */
+/** 방금 끝난 판의 결과. 끝나지 않았으면 null */
+export function useLatestResult(): LatestResult | null {
+  return useGameStore((s) => s.result);
+}
+
 export function useEndReason(): EndReason | null {
   return useGameStore((s) => s.game?.endReason ?? null);
 }

@@ -1,0 +1,9 @@
+/* S-05 그래프 아래 카드 3개 (시안 S05Result: 세 칸 같은 폭) */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.note {
+  color: var(--ink);
+}
