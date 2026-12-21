@@ -3,6 +3,11 @@
   box-sizing: border-box;
   min-height: 100%;
   padding: var(--space-7) calc(var(--space-7) * 4);
+  /* 화면 내용은 size-content-max 안에서 같은 좌우 여백을 둔다 (D-125) */
+  padding-inline: max(
+    calc(var(--space-7) * 4),
+    calc((100% - var(--size-content-max)) / 2 + var(--space-7) * 4)
+  );
   display: flex;
   flex-direction: column;
   justify-content: center;
