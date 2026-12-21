@@ -62,7 +62,7 @@ describe('S-06 기록 목록', () => {
     renderRecords();
     expect(await screen.findByRole('heading', { name: '기록' })).toBeInTheDocument();
     expect(screen.getByText('3판')).toBeInTheDocument();
-    expect(screen.getByText('최근 100판까지 보관해요.')).toBeInTheDocument();
+    expect(screen.getByText('최근 50판까지 보관해요.')).toBeInTheDocument();
     expect(screen.getByText('S 1 · A 0 · B 1 · C 0 · D 1')).toBeInTheDocument();
     const table = screen.getByRole('region', { name: '기록' });
     const rows = within(table).getAllByRole('link');

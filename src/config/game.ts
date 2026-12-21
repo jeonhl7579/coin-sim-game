@@ -47,7 +47,7 @@ export const PRICE_CHANGE = {
 export type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
 
 /**
- * 등급 경계 [테스트 후 결정] PT-05: 최종 수익률이 minBps(만분율, 500 = 5%) 이상인 첫 등급, 모두 못 미치면 lowest.
+ * 등급 경계 (PT-05 확정, 2026-12-21 플레이테스트): 최종 수익률이 minBps(만분율, 500 = 5%) 이상인 첫 등급, 모두 못 미치면 lowest.
  * 경계를 정수로 두어 −5% 같은 경계에서 부동소수 오차로 등급이 바뀌지 않게 한다 (0.95 − 1 = −0.0500…04)
  */
 export const GRADE = {
@@ -66,7 +66,7 @@ export const GRADE = {
 /**
  * 결과 계산 (FEATURES 2장 "결과 계산", D-114)
  * - responseHorizonCandles: 이벤트 대응의 이득을 판정할 때 체결 시점에서 이만큼 뒤 같은 세부 단계의 가격과 비교한다.
- *   판이 그 전에 끝나면 종료 시점 가격 [테스트 후 결정] PT-30
+ *   판이 그 전에 끝나면 종료 시점 가격 (PT-30 확정, 2026-12-21 플레이테스트)
  */
 export const RESULT = {
   responseHorizonCandles: 24,
@@ -74,8 +74,9 @@ export const RESULT = {
 
 /**
  * 기록 (F-23, data-spec 9장, D-114)
- * - maxRecords: 보관하는 최근 판 수. 넘으면 오래된 판부터 지운다 [테스트 후 결정] PT-29
+ * - maxRecords: 보관하는 최근 판 수. 넘으면 오래된 판부터 지운다.
+ *   2026-12-21 플레이테스트에서 100판 → 50판 [테스트 후 결정] PT-29
  */
 export const RECORDS = {
-  maxRecords: 100,
+  maxRecords: 50,
 } as const;

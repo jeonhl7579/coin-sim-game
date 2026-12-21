@@ -40,7 +40,7 @@ export interface RecordBar {
 export interface RecordsView {
   /** "7판" */
   count: string;
-  /** "최근 100판까지 보관해요." */
+  /** "최근 50판까지 보관해요." */
   keep: string;
   /** "기록 1개를 읽지 못해 건너뛰었어요." (없으면 null) */
   broken: string | null;
