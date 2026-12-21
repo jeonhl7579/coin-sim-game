@@ -32,6 +32,7 @@ npm run test           # Vitest (core: node, ui: jsdom)
 npm run test:coverage  # 커버리지 (engine·game 라인 90%)
 npm run bench          # 시세 생성·틱 처리 벤치마크
 npm run export:worlds  # 검증 리포트용 가상 시세 내보내기 (기본 1,000판 → ../coin-sim/data/interim/worlds/)
+npm run check:layout   # 화면 배치 점검: 빌드 결과를 로컬 Chrome으로 창 크기 6가지에서 열어 넘침·최대 너비 확인 (CI 밖, 먼저 build)
 npm run format         # Prettier로 고치기
 npm run format:check   # Prettier 검사 (CI)
 ```
@@ -53,7 +54,7 @@ src/styles/          디자인 토큰(tokens.css)과 컴포넌트 스타일(comp
 public/fonts/        Pretendard 부분 글꼴(woff2)과 OFL 라이선스
 data/stats/          게임용 통계 JSON (데이터 저장소가 만듦)
 docs/realism/        현실감 검증 리포트 사본 (데이터 저장소 npm run report:copy). 손으로 고치지 않는다. 게임 README에서 링크
-scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다
+scripts/             개발용 스크립트 (Node, tsx). 검증 리포트용 가상 시세 내보내기, 화면 배치 점검. 게임 번들에 들어가지 않고 engine 공개 함수만 쓴다
 tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦), setup.ts. 테스트 파일은 대상 파일 옆에 둔다
 ```
 
@@ -100,7 +101,7 @@ tests/               fixtures/(stats.small.json, 데이터 저장소가 만듦),
 - `engine`과 `game`의 로직을 바꾸면 테스트를 함께 작성하거나 고친다. 라인 커버리지 90% 이상을 유지한다 **[임시값]**.
 - 테스트는 `data/stats`가 아니라 `tests/fixtures/`의 고정 통계를 쓴다.
 - 현금 ≥ 0, 묶인 현금 = 대기 중인 지정가 매수 금액 합, 보유량 ≥ 0, 금액은 정수를 fast-check 불변식으로 검사한다.
-- UI는 Testing Library로 핵심 상호작용만 테스트한다. E2E는 8단계에서 검토한다.
+- UI는 Testing Library로 핵심 상호작용만 테스트한다. E2E는 쓰지 않는다 (D-122). 화면 배치(창 크기별 넘침, 최대 너비)를 바꾸면 `npm run build && npm run check:layout`으로 로컬에서 확인한다.
 - 반드시 테스트할 경우의 목록과 성능 기준: conventions.md 7장 "테스트", 8장 "성능".
 
 ## Git

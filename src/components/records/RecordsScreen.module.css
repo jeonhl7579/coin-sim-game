@@ -4,6 +4,8 @@
   min-width: var(--size-viewport-min);
   height: 100%;
   padding: var(--space-6);
+  /* 화면 내용은 size-content-max까지, 더 넓은 창에서는 좌우 여백이 늘어 가운데에 놓인다 (D-125) */
+  padding-inline: max(var(--space-6), calc((100% - var(--size-content-max)) / 2 + var(--space-6)));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);

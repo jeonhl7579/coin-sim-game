@@ -57,11 +57,21 @@ function pathOf(
 /** 금액 라벨이 선과 겹치지 않는지 보는 구간 (점 수, 판 전체 600캔들의 약 8%) */
 const LABEL_SPAN = 48;
 
+/** 금액 라벨이 들어갈 자리가 없는 위·아래 띠 (그래프 높이 비율). 낮은 창에서 그래프가 약 250px이면 37px쯤 */
+const LABEL_EDGE = 0.15;
+
 /**
- * 금액 라벨을 둘 쪽: 라벨 옆 구간에서 선이 위로 올라가면 아래, 아니면 위 (시안은 위).
- * 양쪽 다 지나가면 덜 지나가는 쪽
+ * 금액 라벨을 둘 쪽: 점이 그래프 아래 띠에 있으면 위, 위 띠에 있으면 아래(그래프 밖으로 나가지 않게, D-125).
+ * 그 밖에는 라벨 옆 구간에서 선이 위로 올라가면 아래, 아니면 위 (시안은 위). 양쪽 다 지나가면 덜 지나가는 쪽
  */
-function labelSide(points: readonly number[], at: number, toward: 1 | -1): 'above' | 'below' {
+function labelSide(
+  points: readonly number[],
+  at: number,
+  toward: 1 | -1,
+  y: number,
+): 'above' | 'below' {
+  if (y > HEIGHT * (1 - LABEL_EDGE)) return 'above';
+  if (y < HEIGHT * LABEL_EDGE) return 'below';
   const value = points[at]!;
   let up = 0;
   let down = 0;
@@ -133,13 +143,13 @@ export function ResultGraph({ graph, drawn, showDrawdown, showHold, showAmounts 
       {showAmounts && (
         <>
           <span
-            className={`label num ${styles.amount} ${styles.start} ${styles[labelSide(graph.equity, 0, 1)]}`}
+            className={`label num ${styles.amount} ${styles.start} ${styles[labelSide(graph.equity, 0, 1, scale.y(graph.equity[0]!))]}`}
             style={{ top: percent(scale.y(graph.equity[0]!), HEIGHT) }}
           >
             {graph.startText}
           </span>
           <span
-            className={`label num ${styles.amount} ${styles.end} ${styles[labelSide(graph.equity, lastPoint, -1)]}`}
+            className={`label num ${styles.amount} ${styles.end} ${styles[labelSide(graph.equity, lastPoint, -1, scale.y(graph.equity[lastPoint]!))]}`}
             style={{
               left: percent(scale.x(lastPoint), WIDTH),
               top: percent(scale.y(graph.equity[lastPoint]!), HEIGHT),

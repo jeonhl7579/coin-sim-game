@@ -7,3 +7,9 @@
 .note {
   color: var(--ink);
 }
+/* 낮은 창 (ResultScreen.module.css와 같은 높이 기준, D-125): 카드 안쪽 여백을 한 단계 줄인다 */
+@media (max-height: 668px) {
+  .cards :global(.cs-rcard) {
+    padding: var(--space-3);
+  }
+}

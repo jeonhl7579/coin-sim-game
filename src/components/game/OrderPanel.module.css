@@ -5,3 +5,19 @@
   background: transparent;
   border: 0;
 }
+/* S-04 주문 패널의 조밀 배치 (GameScreen.module.css와 같은 높이 기준, D-124):
+   안쪽 여백과 줄 간격을 줄이고 주문 금액·수수료를 한 줄에 둔다. 주문 가능은 다음 줄 */
+@media (max-height: 668px) {
+  .panel:global(.cs-order) {
+    padding: var(--space-3);
+    gap: var(--space-1);
+  }
+  .panel :global(.cs-order__sum) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+  .panel :global(.cs-order__line:last-child) {
+    grid-column: 1 / -1;
+  }
+}
