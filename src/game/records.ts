@@ -50,7 +50,7 @@ export interface ParsedRecords {
 const TICKS = CANDLES.game * SUBSTEPS;
 const GRADES: readonly string[] = ['S', 'A', 'B', 'C', 'D'];
 
-/** 보관하는 최근 판 수 (PT-29, S-06 "최근 100판까지 보관해요") */
+/** 보관하는 최근 판 수 (PT-29, S-06 "최근 50판까지 보관해요") */
 export function maxRecords(): number {
   return RECORDS.maxRecords;
 }

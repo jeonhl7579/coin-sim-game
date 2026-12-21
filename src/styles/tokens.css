@@ -57,8 +57,8 @@
   --duration-reveal-step: 600ms;
   --duration-enter-hold: 1000ms;
   --duration-toast: 3000ms;
-  --duration-result-replay: 3000ms;
-  --duration-result-step: 400ms;
+  --duration-result-replay: 5000ms;
+  --duration-result-step: 1000ms;
   --duration-result-final: 800ms;
   --easing-out: cubic-bezier(0.2, 0, 0, 1);
   --easing-in-out: cubic-bezier(0.4, 0, 0.2, 1);

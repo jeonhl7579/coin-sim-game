@@ -41,7 +41,7 @@ describe('기록 목록 값 (S-06)', () => {
   it('판 수, 보관 안내, 깨진 기록 안내', () => {
     const view = toRecordsView({ records, broken: 2 }, 'latest');
     expect(view.count).toBe('3판');
-    expect(view.keep).toBe('최근 100판까지 보관해요.');
+    expect(view.keep).toBe('최근 50판까지 보관해요.');
     expect(view.broken).toBe('기록 2개를 읽지 못해 건너뛰었어요.');
     expect(toRecordsView({ records, broken: 0 }, 'latest').broken).toBeNull();
   });
