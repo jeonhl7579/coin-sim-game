@@ -1,0 +1,29 @@
+/* 루트 errorElement (D-34, D-127): 기본 구역, 가운데 한 열. "보여 줄 결과가 없어요"(ResultPage)와 같은 배치 */
+.screen {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--space-7) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  color: var(--ink);
+}
+.column {
+  width: var(--size-column);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  text-align: center;
+}
+.title,
+.text {
+  margin: 0;
+}
+.text {
+  color: var(--ink-sub);
+}
+.link {
+  box-sizing: border-box;
+  text-decoration: none;
+}

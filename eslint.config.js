@@ -209,6 +209,11 @@ export default defineConfig(
       'no-restricted-syntax': ['error', ...COMMON_SYNTAX, ...CURRENT_TIME_SYNTAX],
     },
   },
+  // 라우트 lazy로 게임 화면을 따로 받는다 (conventions 2장 예외, D-127)
+  {
+    files: ['src/router.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...WITHOUT_DYNAMIC_IMPORT(COMMON_SYNTAX)] },
+  },
   {
     files: [LOAD_STATS_FILE],
     rules: {
