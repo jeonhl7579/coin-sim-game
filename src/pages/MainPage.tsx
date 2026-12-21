@@ -5,7 +5,7 @@ import { isStorageAvailable, readRecords } from '@/store/recordsStorage';
 import { toMainSummary } from '@/store/recordsView';
 import styles from './MainPage.module.css';
 
-// S-02 메인: 로고와 한 줄 소개 / [시작하기] / [기록 보기] / 최근 기록 요약(최고 등급, 최근 수익률) / 투자 권유 아님 고지.
+// S-02 메인: 로고와 한 줄 소개 / [시작하기] / [기록 보기] / 최근 기록 요약(최고 등급, 최근 수익률) / 투자 권유 아님 고지 / 차트 출처.
 // 기록이 없으면 "첫 판을 시작해 보세요", localStorage를 쓸 수 없으면 버튼 위에 안내 (SCREENS S-02, 시안 Main).
 // [이어 하기](2차)와 [도움말](MVP 이후)은 없다
 
@@ -71,6 +71,20 @@ export function MainPage() {
         )}
         <p className={`label ${styles.notice}`}>
           이 게임은 가상 데이터로 만든 시뮬레이션이며, 투자를 권유하지 않아요.
+        </p>
+        {/* 차트 라이브러리(Apache-2.0)의 NOTICE 출처 표시와 제작사 링크 (D-122 ⑤, D-127) */}
+        <p className={`label ${styles.notice}`}>
+          차트:{' '}
+          <a
+            href="https://www.tradingview.com/"
+            target="_blank"
+            rel="noreferrer"
+            className={styles.credit}
+          >
+            TradingView
+          </a>{' '}
+          Lightweight Charts™ ·{' '}
+          <span className={styles.nowrap}>Copyright (c) 2025 TradingView, Inc.</span>
         </p>
       </div>
     </main>

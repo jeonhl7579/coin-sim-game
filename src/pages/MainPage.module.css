@@ -51,6 +51,22 @@
   color: var(--ink-sub);
   text-align: center;
 }
+/* 출처 링크: 디자인 시스템에 링크 색이 없고 파랑은 하락 전용이라 보조 글자색 + 밑줄 (D-127) */
+.credit {
+  color: inherit;
+  text-decoration: underline;
+}
+/* 줄이 바뀌어도 저작권 문구는 한 줄에 */
+.nowrap {
+  white-space: nowrap;
+}
+.credit:hover {
+  color: var(--ink);
+}
+.credit:focus-visible {
+  outline: var(--size-border-strong) solid var(--focus);
+  outline-offset: var(--size-border-strong);
+}
 .reason {
   margin: 0 0 var(--space-2);
 }

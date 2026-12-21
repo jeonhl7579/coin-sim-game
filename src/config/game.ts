@@ -37,7 +37,7 @@ export const TEMPO = {
 /**
  * 코인 등락률의 기준 (F-26, D-100): 지금 가격 ÷ 이 캔들 수 전 같은 시각의 가격 − 1.
  * 24캔들 = 게임 안 하루 (실제 거래소의 24시간 등락과 같음). 과거 구간(CANDLES.history)보다 길면 안 된다
- * [임시값] PT-26
+ * 그대로 확정 (PT-26)
  */
 export const PRICE_CHANGE = {
   lookbackCandles: 24,
@@ -75,7 +75,7 @@ export const RESULT = {
 /**
  * 기록 (F-23, data-spec 9장, D-114)
  * - maxRecords: 보관하는 최근 판 수. 넘으면 오래된 판부터 지운다.
- *   2026-12-21 플레이테스트에서 100판 → 50판 [테스트 후 결정] PT-29
+ *   2026-12-21 플레이테스트에서 100판 → 50판, 확인 플레이로 확정 (PT-29)
  */
 export const RECORDS = {
   maxRecords: 50,

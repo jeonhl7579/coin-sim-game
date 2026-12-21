@@ -2,11 +2,20 @@
 
 가상 코인 10개를 혼자 사고파는 데스크톱 웹 게임입니다.
 
+**플레이:** https://coin-sim-jade.vercel.app (데스크톱 브라우저, 창 1280×600 이상)
+
 - 시세는 실제 암호화폐 시장의 1시간 캔들을 가공해 만든 통계(변동성, 상승·하락·횡보 흐름, 급등락과 전파, 폭락과 회복)로 매 게임 새로 생성합니다. 같은 시드면 같은 시장이 나옵니다.
 - 코인 이름과 뉴스는 모두 가상입니다. 실제 코인 이름·티커와 겹치지 않게 거릅니다.
 - 서버·로그인 없이 브라우저에서만 동작하고, 기록은 브라우저(localStorage)에 저장됩니다.
 
-> 개발 중입니다. 시세 생성 엔진과 현실감 검증을 마쳤고, 다음은 게임 화면입니다.
+## 플레이 방법
+
+- 한 판은 게임 안 25일(캔들 600개)이에요. 1배속 30분, 3배속 10분.
+- 시작 자금 1,000만 원, 수수료 0.05%. 시장가·지정가로 사고팔고, 판이 끝날 때 수익률로 등급(S~D)을 받아요.
+- 뉴스 이벤트가 뜨면 게임이 멈추고 대응을 골라요.
+- 기록은 이 브라우저에 최근 50판까지 남아요.
+
+> 이 게임은 가상 데이터로 만든 시뮬레이션이며, 투자를 권유하지 않아요.
 
 ## 실행
 
@@ -25,6 +34,7 @@ npm run dev
 | `npm run test` | 테스트 |
 | `npm run lint` / `npm run typecheck` | 정적 검사 |
 | `npm run export:worlds` | 현실감 검증용 가상 시세 내보내기 (개발용) |
+| `npm run check:layout` | 화면 배치 점검: 빌드 결과를 로컬 Chrome으로 창 크기 6가지에서 열어 넘침·최대 너비 확인 (먼저 `build`, 개발용) |
 
 ## 기술 스택
 
@@ -55,3 +65,8 @@ React 19, Vite, TypeScript(strict), Zustand, React Router, lightweight-charts, V
 ![600시간당 큰 움직임 횟수](docs/realism/moves.png)
 
 판정 기준, 전체 비교표, 그래프 5장은 [상세 리포트](docs/realism/README.md)에 있습니다.
+
+## 사용한 글꼴과 라이브러리
+
+- [Pretendard](https://github.com/orioncactus/pretendard): SIL Open Font License 1.1. 상용 한글 2,350자 부분 글꼴을 씁니다 ([라이선스](public/fonts/Pretendard-LICENSE.txt)).
+- [TradingView Lightweight Charts™](https://www.tradingview.com/lightweight-charts/): Apache License 2.0. Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/
