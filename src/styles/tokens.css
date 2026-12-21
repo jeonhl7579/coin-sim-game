@@ -49,8 +49,10 @@
   --size-stamp: 90px;
   --size-order-panel: 320px;
   --size-bottom-row: 216px;
+  --size-bottom-row-min: 120px;
   --size-column: 400px;
   --size-viewport-min: 1280px;
+  --size-content-max: 1920px;
   --duration-fast: 200ms;
   --duration-base: 300ms;
   --duration-slow: 400ms;

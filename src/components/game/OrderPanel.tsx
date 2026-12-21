@@ -109,7 +109,7 @@ export function OrderPanel({ coinId, embedded = false }: { coinId: number; embed
   }
 
   return (
-    <section className={`cs-order${embedded ? ` ${styles.embedded}` : ''}`} aria-label="주문">
+    <section className={`cs-order ${embedded ? styles.embedded : styles.panel}`} aria-label="주문">
       <div className="cs-order__row">
         <span className="cs-seg cs-seg--trade" role="group" aria-label="주문 종류">
           {(['buy', 'sell'] as const).map((s) => (

@@ -23,7 +23,8 @@
 .sheet:global(.cs-sheet) {
   position: fixed;
   top: var(--size-topbar);
-  right: 0;
+  /* 화면 내용이 최대 너비에서 멈추면 그 오른쪽 끝(주문 패널 자리)에 붙는다 (D-124) */
+  right: max(0%, calc((100% - var(--size-content-max)) / 2));
   bottom: 0;
   z-index: 1;
   box-sizing: border-box;
