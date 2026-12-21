@@ -91,6 +91,21 @@ describe('S-04 차트 (D-28)', () => {
     expect(candles.removePriceLine).toHaveBeenCalled();
   });
 
+  it('현재가 선: 라이브러리 라벨 대신 어두운 글자 라벨로 그리고 틱마다 옮긴다 (PT-10)', () => {
+    render(<PriceChart coinId={0} />);
+    const { candles } = series();
+    const now = candles.createPriceLine.mock.results[0]!.value as {
+      options: { title?: string; axisLabelTextColor: string };
+      applyOptions: Mock;
+    };
+    expect(now.options.title).toBeUndefined();
+    // jsdom에는 토큰 CSS가 없어 값은 비어 있다. 라벨 글자색을 직접 지정하는지만 본다
+    expect(now.options).toHaveProperty('axisLabelTextColor');
+    run(() => actions.play());
+    run(() => vi.advanceTimersByTime(1_000));
+    expect(now.applyOptions).toHaveBeenCalled();
+  });
+
   it('준비 상태에만 "재생 시작 지점"', () => {
     const { queryByText } = render(<PriceChart coinId={0} />);
     expect(queryByText('재생 시작 지점')).toBeInTheDocument();

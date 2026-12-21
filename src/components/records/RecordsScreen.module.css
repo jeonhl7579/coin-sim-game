@@ -50,6 +50,13 @@
   gap: var(--space-3);
   color: var(--ink);
   text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+/* 호버: 디자인 시스템 규칙대로 테두리(여기서는 바깥선)를 line-strong으로. 0.0% 막대처럼 그릴 막대가 없는 칸도 보인다 (D-126) */
+.bestLine:hover,
+.slot:hover {
+  outline: var(--size-border) solid var(--line-strong);
+  outline-offset: var(--space-1);
 }
 .bestDate {
   margin-left: auto;

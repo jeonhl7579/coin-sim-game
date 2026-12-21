@@ -20,7 +20,7 @@ vi.mock('lightweight-charts', () => {
   const series = () => ({
     setData: vi.fn(),
     update: vi.fn(),
-    createPriceLine: vi.fn((options: unknown) => ({ options })),
+    createPriceLine: vi.fn((options: unknown) => ({ options, applyOptions: vi.fn() })),
     removePriceLine: vi.fn(),
     priceScale: () => ({ applyOptions: vi.fn() }),
   });
