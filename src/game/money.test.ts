@@ -62,9 +62,39 @@ describe('수량', () => {
     expect(normalizeQuantity(0.1 + 0.2)).toBe(0.3);
   });
 
+  it('100만 개가 넘는 수량도 올리지 않는다 (싼 코인 전량 매도, 7.7)', () => {
+    for (const q of [
+      1_234_567.89012345, 6_249_053.80821295, 5_895_708.58515119, 12_345_678.90123456,
+      // CI fast-check가 찾은 반례: 한 자리 차이가 끝자리 오차보다 작은 크기
+      43_576_287.90874796,
+    ]) {
+      const held = normalizeQuantity(q);
+      expect(floorQuantity(held)).toBe(held);
+      expect(floorQuantity(held * 0.5)).toBeLessThanOrEqual(held * 0.5);
+    }
+  });
+
+  it('내린 값은 원래보다 크지 않고, 소수 8자리에 맞는 값은 그대로 (fast-check)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 9_000_000_000_000_000 }), (units) => {
+        const q = units / 1e8;
+        expect(floorQuantity(q)).toBe(q);
+      }),
+      { numRuns: 5000 },
+    );
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 9e7, noNaN: true }), (q) => {
+        const f = floorQuantity(q);
+        expect(f).toBeLessThanOrEqual(q);
+        expect(q - f).toBeLessThan(1e-8 * (1 + 1e-6) + q * 1e-15);
+      }),
+      { numRuns: 5000 },
+    );
+  });
+
   it('아주 큰 수량(1원 미만 코인)도 그대로 둔다', () => {
     const q = 987_654_321.123;
-    // 소수 8자리를 담을 수 없는 크기라 부동소수 정밀도(여유 1e-14 + 끝자리 오차) 안에서 같으면 된다
+    // 소수 8자리를 담을 수 없는 크기라 그대로 둔다 (보유량 정리는 끝자리 오차 안에서 같으면 된다)
     expect(Math.abs(floorQuantity(q) - q) / q).toBeLessThan(3e-14);
     expect(Math.abs(normalizeQuantity(q) - q) / q).toBeLessThan(3e-14);
   });
