@@ -19,12 +19,16 @@ export const VOLUME = {
 } as const satisfies { baseValue: Record<ArchetypeKey, number>; noiseSigma: number };
 
 /**
- * 캔들 꼬리의 맨 위 구간. 플레이테스트로 확정 (PT-19)
- * 통계 wick의 p95 위는 최대값까지 차이가 커서(p95 약 1.8, 최대 27~178) 선형 보간하면 터무니없는 꼬리가 잦다.
- * p95 위에서는 p95에서 최대값까지 차이의 tailShare만큼까지만 잇는다. 가끔 긴 꼬리가 나오는 의외성은 남긴다.
+ * 캔들 꼬리의 맨 위 구간과 저가 하한 (D-90, D-132)
+ * - tailShare: 통계 wick의 p95 위는 p95에서 맨 위(p99.99, data-spec 4.2)까지 차이의 이 비율까지만 잇는다.
+ *   가끔 긴 꼬리가 나오는 의외성은 남긴다. [임시값] PT-19 (0.15: 성격마다 20% 넘는 꼬리 비율이 실제 이하,
+ *   꼬리 p99가 실제와 가장 가까움, 판 300개)
+ * - minLowRatio: 세부 단계 가격은 시가의 이 비율 아래로 내려가지 않는다. 맞출 수 없는 꼬리 목표에서
+ *   흔들림이 끝없이 커져 저가가 0이 되는 것을 막는다 [임시값]
  */
 export const WICK_TAIL = {
-  tailShare: 0.02,
+  tailShare: 0.15,
+  minLowRatio: 0.5,
 } as const;
 
 /** 가격 표시 모드. 'tick'이면 모든 세부 단계 가격을 가격대별 호가 단위로 맞춘다 */
