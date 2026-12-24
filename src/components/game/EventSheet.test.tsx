@@ -11,11 +11,12 @@ import {
 import { stubFrames } from '@tests/frames';
 import { GameScreen } from './GameScreen';
 
-// 고정 통계(tests/fixtures)의 시드 7: 첫 이벤트는 코인 6에서 처음 발생(틱 592), 즉시 전파 대상 0·1·4·5·7.
+// 고정 통계(tests/fixtures)의 시드 36: 첫 이벤트는 코인 4에서 처음 발생(틱 322), 즉시 전파 대상 0·6·7.
 // 컴포넌트 테스트는 game을 import할 수 없어(계층 규칙) 번호를 적어 두고, 내용은 store 훅으로 읽는다
-const SOURCE = 6;
+const SEED = '36';
+const SOURCE = 4;
 const TARGET = 0;
-const TARGET_COUNT = 5;
+const TARGET_COUNT = 3;
 const ticker = (coinId: number) => renderHook(() => useCoins()).result.current[coinId]!.ticker;
 const openEvent = () => renderHook(() => useOpenEvent()).result.current!;
 
@@ -28,7 +29,7 @@ function run(fn: () => void): void {
 
 /** 코인을 사고 화면을 그린 뒤 첫 이벤트까지 진행한다. 시트 등장 타이머는 돌리지 않는다 */
 async function toEvent(buy: Record<number, number>) {
-  await act(() => actions.startGame({ seed: '7', tick: null }));
+  await act(() => actions.startGame({ seed: SEED, tick: null }));
   for (const [coinId, amount] of Object.entries(buy)) {
     actions.placeOrder({ type: 'marketBuy', coinId: Number(coinId), amount });
   }

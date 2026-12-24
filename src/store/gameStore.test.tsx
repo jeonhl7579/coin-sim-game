@@ -250,14 +250,15 @@ describe('차트 구독 (D-28)', () => {
 });
 
 describe('이벤트 모달 (S-04a, P-4)', () => {
-  // 시드 7: 이벤트 0은 코인 6에서 처음 발생(틱 592), 즉시 전파 대상 0·1·4·5·7
-  const world = createSession(fixture, 7, 'none').world;
+  // 시드 36: 이벤트 0은 코인 4에서 처음 발생(틱 322), 즉시 전파 대상 0·6·7
+  const EVENT_SEED = 36;
+  const world = createSession(fixture, EVENT_SEED, 'none').world;
   const first = world.events[0]!;
   const source = first.sourceCoinId!;
 
   /** 코인을 사고 3배속으로 첫 이벤트까지 진행 */
   async function toFirstEvent(buy: Record<number, number>) {
-    await start('7');
+    await start(String(EVENT_SEED));
     for (const [coinId, amount] of Object.entries(buy)) {
       expect(actions.placeOrder({ type: 'marketBuy', coinId: Number(coinId), amount }).ok).toBe(
         true,

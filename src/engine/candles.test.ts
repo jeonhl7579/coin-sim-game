@@ -9,6 +9,7 @@ import {
   buildCandles,
   candleVolatility,
   fitWick,
+  maxWiggle,
   roundToTick,
   tailCompressedQuantile,
   tickOf,
@@ -63,7 +64,7 @@ describe('brownianBridge와 fitWick', () => {
     expect(bridge[SUBSTEPS - 1]).toBe(0);
   });
 
-  it('목표 꼬리에 정확히 맞춘다', () => {
+  it('목표 꼬리에 정확히 맞춘다 (저가 하한에 걸리면 목표 이하)', () => {
     fc.assert(
       fc.property(
         seed,
@@ -78,14 +79,45 @@ describe('brownianBridge와 fitWick', () => {
           const close = 1 + r;
           const high = Math.max(open, close, ...prices);
           const low = Math.min(open, close, ...prices);
-          expect(wickOf({ open, high, low, close })).toBeCloseTo(target, 9);
+          const wick = wickOf({ open, high, low, close });
+          if (k < maxWiggle(lc, bridge, WICK_TAIL.minLowRatio)) expect(wick).toBeCloseTo(target, 9);
+          else expect(wick).toBeLessThanOrEqual(target);
         },
       ),
+      // 하한에 걸려 목표보다 조금 짧은 경우 (로컬에서 찾은 반례)
+      { examples: [[3444062775, -0.24608071087396954, 0.2999999999999997]] },
     );
   });
 
   it('목표가 0이면 흔들림도 0', () => {
     expect(fitWick(0.01, brownianBridge(createRng(2), SUBSTEPS), 0)).toBe(0);
+  });
+
+  it('맞출 수 없는 큰 목표에서도 세부 단계 가격은 시가 × minLowRatio 이상 (D-132)', () => {
+    fc.assert(
+      fc.property(
+        seed,
+        fc.double({ min: -0.3, max: 0.3, noNaN: true }),
+        fc.double({ min: 0, max: 50, noNaN: true }),
+        (s, r, target) => {
+          const bridge = brownianBridge(createRng(s), SUBSTEPS);
+          const lc = Math.log1p(r);
+          const k = fitWick(lc, bridge, target);
+          expect(k).toBeLessThanOrEqual(maxWiggle(lc, bridge, WICK_TAIL.minLowRatio));
+          const low = Math.min(
+            ...bridge.map((b, j) => Math.exp(((j + 1) / SUBSTEPS) * lc + k * b)),
+          );
+          expect(low).toBeGreaterThanOrEqual(WICK_TAIL.minLowRatio * (1 - 1e-12));
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
+
+  it('하한에 걸리지 않으면 예전 결과와 같다 (하한 0이면 상한 없음)', () => {
+    const bridge = brownianBridge(createRng(5), SUBSTEPS);
+    expect(maxWiggle(0.01, bridge, 0)).toBe(Infinity);
+    expect(fitWick(0.01, bridge, 0.02)).toBe(fitWick(0.01, bridge, 0.02, 0));
   });
 });
 

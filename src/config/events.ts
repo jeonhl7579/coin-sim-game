@@ -74,17 +74,17 @@ export const PROPAGATION = {
  * - opposite: 영향을 받는 코인이 반대 방향으로 움직일 확률
  */
 export const PROPAGATION_FALLBACK = {
-  probability: { leader: 0.7129, large: 0.4556, mid: 0.3982, small: 0.3712 },
+  probability: { leader: 0.6898, large: 0.5066, mid: 0.3203, small: 0.2227 },
   scope: {
     p: [0, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 1],
-    v: [0.03768, 0.05992, 0.07865, 0.1309, 0.2551, 0.4947, 0.8163, 0.9351, 1],
+    v: [0.02784, 0.0371, 0.0445, 0.07081, 0.146, 0.2947, 0.743, 0.9825, 1],
   },
-  delay: [0.4496, 0.2329, 0.2021, 0.1154],
+  delay: [0.3718, 0.2593, 0.1979, 0.1711],
   strength: {
     p: [0, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 1],
-    v: [0.008461, 0.1225, 0.1709, 0.2746, 0.4746, 0.981, 1.335, 1.654, 27.33],
+    v: [0.003682, 0.1396, 0.1848, 0.2856, 0.5117, 0.918, 1.363, 1.666, 36.89],
   },
-  opposite: 0.3332,
+  opposite: 0.2287,
 } as const satisfies {
   probability: Record<ArchetypeKey, number>;
   scope: { p: readonly number[]; v: readonly number[] };

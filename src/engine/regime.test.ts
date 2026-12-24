@@ -25,19 +25,19 @@ describe('expectedValue', () => {
     expect(expectedValue({ p: [0, 0.5, 1], v: [0, 0, 4] })).toBe(1);
   });
 
-  it('통계의 평균 지속 시간 (상승 164.9, 하락 198.1, 횡보 160.0캔들)', () => {
+  it('통계의 평균 지속 시간 (상승 148.9, 하락 160.5, 횡보 155.9캔들)', () => {
     const d = stats.regimes.duration;
-    expect(expectedValue(d.bull)).toBeCloseTo(164.9, 1);
-    expect(expectedValue(d.bear)).toBeCloseTo(198.1, 1);
-    expect(expectedValue(d.sideways)).toBeCloseTo(160.0, 1);
+    expect(expectedValue(d.bull)).toBeCloseTo(148.9, 1);
+    expect(expectedValue(d.bear)).toBeCloseTo(160.5, 1);
+    expect(expectedValue(d.sideways)).toBeCloseTo(155.9, 1);
   });
 });
 
 describe('sidewaysExit', () => {
-  it('상승·하락 목표가 같으면 평균 지속 시간에 반비례 (지금 통계로 상승 0.546)', () => {
+  it('상승·하락 목표가 같으면 평균 지속 시간에 반비례 (지금 통계로 상승 0.519)', () => {
     const exit = sidewaysExit(stats);
     expect(exit.bull + exit.bear).toBeCloseTo(1, 12);
-    expect(exit.bull).toBeCloseTo(0.5457, 4);
+    expect(exit.bull).toBeCloseTo(0.5188, 4);
   });
 });
 
