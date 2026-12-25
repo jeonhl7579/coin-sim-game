@@ -119,7 +119,7 @@
 .cs-order__sum{display:flex;flex-direction:column;gap:var(--space-1)}
 .cs-order__line{display:flex;justify-content:space-between}
 .cs-order__line>:first-child{color:var(--ink-sub)}
-.cs-order__foot{margin-top:auto;display:flex;flex-direction:column}
+.cs-order__foot{display:flex;flex-direction:column}
 .cs-order__foot>.cs-btn{box-sizing:border-box}
 
 /* DataTable */

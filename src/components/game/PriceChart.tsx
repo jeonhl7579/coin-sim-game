@@ -33,6 +33,7 @@ interface Chart {
   chart: IChartApi;
   candles: ISeriesApi<'Candlestick'>;
   volume: ISeriesApi<'Histogram'>;
+  colors: { up: string; down: string; labelText: string };
 }
 
 const asTime = (time: number) => time as UTCTimestamp;
@@ -43,6 +44,20 @@ function candleData(c: ChartCandle) {
 
 function volumeData(c: ChartCandle) {
   return { time: asTime(c.time), value: c.volume };
+}
+
+/**
+ * 현재가 선과 가격 축 라벨. 라이브러리의 마지막 값 라벨은 바탕(상승·하락색)에 흰 글자를 자동으로 골라
+ * 대비가 3.2:1이라(본문 4.5:1 미달, PT-10) 끄고, 같은 모양의 가격선을 어두운 글자로 그린다 (D-126)
+ */
+function nowLine(c: ChartCandle, colors: Chart['colors']) {
+  return {
+    price: c.close,
+    color: c.close >= c.open ? colors.up : colors.down,
+    lineStyle: LineStyle.Dashed,
+    lineWidth: 1 as const,
+    axisLabelTextColor: colors.labelText,
+  };
 }
 
 export function PriceChart({ coinId }: { coinId: number }) {
@@ -91,6 +106,9 @@ export function PriceChart({ coinId }: { coinId: number }) {
       wickUpColor: up,
       wickDownColor: down,
       borderVisible: false,
+      // 현재가 선·라벨은 nowLine으로 따로 그린다
+      lastValueVisible: false,
+      priceLineVisible: false,
       priceFormat: { type: 'custom', formatter: chartFormat.price, minMove: 1e-8 },
     });
     candles.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.25 } });
@@ -102,7 +120,13 @@ export function PriceChart({ coinId }: { coinId: number }) {
       priceLineVisible: false,
     });
     volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-    chartRef.current = { chart, candles, volume };
+    // 상승·하락색과 ink-sub 바탕의 가격 축 라벨 글자는 bg (5.6:1 이상, PT-10)
+    chartRef.current = {
+      chart,
+      candles,
+      volume,
+      colors: { up, down, labelText: readToken('--bg') },
+    };
     return () => {
       chartRef.current = null;
       chart.remove();
@@ -117,12 +141,21 @@ export function PriceChart({ coinId }: { coinId: number }) {
     c.candles.setData(data.map(candleData));
     c.volume.setData(data.map(volumeData));
     c.chart.timeScale().fitContent();
-    return subscribeCandles(coinId, (updates) => {
+    const last = data.at(-1);
+    const now = last ? c.candles.createPriceLine(nowLine(last, c.colors)) : null;
+    const unsubscribe = subscribeCandles(coinId, (updates) => {
       for (const u of updates) {
         c.candles.update(candleData(u));
         c.volume.update(volumeData(u));
       }
+      const latest = updates.at(-1);
+      if (now && latest) now.applyOptions(nowLine(latest, c.colors));
     });
+    return () => {
+      unsubscribe();
+      // 화면을 떠날 때는 차트가 먼저 없어진다
+      if (now && chartRef.current === c) c.candles.removePriceLine(now);
+    };
   }, [coinId]);
 
   // 지정가 선과 평균 매수가 선
@@ -151,6 +184,7 @@ export function PriceChart({ coinId }: { coinId: number }) {
           lineStyle: LineStyle.Dashed,
           lineWidth: 1,
           title: '평균 매수가',
+          axisLabelTextColor: c.colors.labelText,
         }),
       );
     }

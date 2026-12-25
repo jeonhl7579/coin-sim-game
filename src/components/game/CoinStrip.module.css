@@ -9,3 +9,10 @@
 .card {
   width: 100%;
 }
+/* 조밀 배치 (GameScreen.module.css와 같은 높이 기준, D-124): 카드 안쪽 여백과 줄 간격을 줄인다 */
+@media (max-height: 668px) {
+  .card:global(.cs-coin) {
+    padding: var(--space-2) var(--space-3);
+    gap: 0;
+  }
+}

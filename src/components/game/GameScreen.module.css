@@ -1,23 +1,37 @@
-/* S-04 게임 배치 (섞인 화면, 디자인 시스템 S-04 명세): 상단바 / 코인 카드 줄 / 차트 + 주문 패널 / 아래 줄 */
+/* S-04 게임 배치 (섞인 화면, 디자인 시스템 S-04 명세): 상단바 / 코인 카드 줄 / 차트 + 주문 패널 / 아래 줄
+   창 크기 (NFR-01·03, D-122): 창 안쪽 1280×600까지 스크롤 없이 들어간다. 높이가 모자라면 아래 줄이 먼저
+   size-bottom-row-min까지 줄고, 그래도 모자라면(창 안쪽 높이 668px 이하) 조밀 배치로 바꾼다.
+   화면 내용은 size-content-max까지 넓어지고 그보다 넓은 창에서는 가운데 정렬한다 (PT-31) */
 .screen {
   box-sizing: border-box;
   /* 1280px 미만이면 가로 스크롤 (PROCESS 3장) */
   min-width: var(--size-viewport-min);
-  /* 화면이 낮아 주문 패널이 다 들어가지 않으면 화면이 늘어나고 PlayPage가 세로로 스크롤한다 (1280×720) */
-  min-height: 100%;
+  /* 높이를 창에 맞춰 아래 줄이 줄어들게 한다. 그래도 모자라면(1280×600보다 낮으면) 내용이 넘치고
+     PlayPage가 세로로 스크롤한다 */
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
+/* 상단바는 창 끝까지 칠하고, 안의 내용은 아래 본문과 같은 폭에 맞춘다 */
+.screen > :global(.cs-topbar) {
+  padding-inline: max(var(--space-4), calc((100% - var(--size-content-max)) / 2 + var(--space-4)));
+}
 .body {
   flex: 1;
+  /* 자동 최소 높이(내용 높이)가 아래 줄이 줄어드는 것을 막지 않게 */
+  min-height: 0;
   box-sizing: border-box;
+  width: 100%;
+  max-width: var(--size-content-max);
+  margin-inline: auto;
   padding: var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
+/* 남는 높이는 차트가 갖고, 모자라면 줄어들지 않는다(주문 패널 내용이 바닥) */
 .middle {
-  flex: 1;
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--size-order-panel);
   gap: var(--space-3);
@@ -26,8 +40,10 @@
 .middle > :global(.cs-order) {
   min-height: auto;
 }
+/* 높이가 모자라면 아래 줄이 먼저 줄어든다 */
 .bottom {
-  height: var(--size-bottom-row);
+  flex: 0 1 var(--size-bottom-row);
+  min-height: var(--size-bottom-row-min);
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.3fr);
   gap: var(--space-3);
@@ -43,4 +59,21 @@
   background: var(--surface);
   border: var(--size-border) solid var(--line);
   border-radius: var(--radius-md);
+}
+
+/* 조밀 배치: 보통 배치가 아래 줄을 최소로 줄여도 들어가지 않는 높이(상단바 57 + 코인 카드 줄 94 + 주문 패널 350
+   + 아래 줄 최소 120 + 여백 48 = 669px 미만). 미디어 쿼리에는 CSS 변수를 쓸 수 없어 이 값만 숫자로 둔다 (D-124) */
+@media (max-height: 668px) {
+  .body {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+  .middle,
+  .bottom {
+    gap: var(--space-2);
+  }
+  .panel {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
 }

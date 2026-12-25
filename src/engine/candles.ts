@@ -78,13 +78,38 @@ function wickAt(k: number, lc: number, bridge: readonly number[]): number {
 }
 
 /**
- * 꼬리가 target(시가 대비 비율)이 되는 흔들림 배율 k (k ≥ 0).
- * k가 커질수록 고가는 오르고 저가는 내려가므로 꼬리는 k에 대해 줄지 않는다 → 이분법.
+ * 세부 단계 가격이 시가 × minLow 아래로 가지 않는 가장 큰 흔들림 배율 (D-132).
+ * 다리가 음수인 단계마다 (j+1)/steps × lc + k × b ≥ log(minLow)를 지키는 k의 최소값. 음수 단계가 없으면 Infinity
  */
-export function fitWick(lc: number, bridge: readonly number[], target: number): number {
+export function maxWiggle(lc: number, bridge: readonly number[], minLow: number): number {
+  const floor = Math.log(minLow);
+  const steps = bridge.length;
+  let kMax = Infinity;
+  for (let j = 0; j < steps; j++) {
+    const b = bridge[j]!;
+    if (b < 0) kMax = Math.min(kMax, Math.max(0, (((j + 1) / steps) * lc - floor) / -b));
+  }
+  return kMax;
+}
+
+/**
+ * 꼬리가 target(시가 대비 비율)이 되는 흔들림 배율 k (0 ≤ k ≤ maxWiggle).
+ * k가 커질수록 고가는 오르고 저가는 내려가므로 꼬리는 k에 대해 줄지 않는다 → 이분법.
+ * 저가 하한 안에서 맞출 수 없는 목표면 하한에 닿는 k를 돌려준다 (꼬리는 목표보다 짧다)
+ */
+export function fitWick(
+  lc: number,
+  bridge: readonly number[],
+  target: number,
+  minLow: number = WICK_TAIL.minLowRatio,
+): number {
   if (!(target > 0)) return 0;
-  let hi = 0.01;
-  for (let i = 0; i < 200 && wickAt(hi, lc, bridge) < target; i++) hi *= 2;
+  const kMax = maxWiggle(lc, bridge, minLow);
+  let hi = Math.min(0.01, kMax);
+  for (let i = 0; i < 200 && hi < kMax && wickAt(hi, lc, bridge) < target; i++) {
+    hi = Math.min(hi * 2, kMax);
+  }
+  if (wickAt(hi, lc, bridge) < target) return hi;
   let lo = 0;
   for (let i = 0; i < BISECTION_STEPS; i++) {
     const mid = (lo + hi) / 2;

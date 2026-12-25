@@ -2,8 +2,11 @@
 .screen {
   box-sizing: border-box;
   min-width: var(--size-viewport-min);
-  height: 100%;
+  /* 창이 낮아 내용이 들어가지 않으면 늘어나고 문서가 세로로 스크롤한다 */
+  min-height: 100%;
   padding: var(--space-6);
+  /* 화면 내용은 size-content-max까지, 더 넓은 창에서는 좌우 여백이 늘어 가운데에 놓인다 (D-125) */
+  padding-inline: max(var(--space-6), calc((100% - var(--size-content-max)) / 2 + var(--space-6)));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -24,10 +27,10 @@
 .reason {
   margin: 0;
 }
-/* 그래프 + 오른쪽 도장 열이 남는 높이를 채운다 */
+/* 그래프 + 오른쪽 도장 열이 남는 높이를 채운다. 도장 열 내용보다 낮아지지 않는다
+   (낮은 창에서 그래프와 중도 종료 칩이 아래 카드에 가려지던 문제, D-125) */
 .board {
   flex: 1;
-  min-height: 0;
   box-sizing: border-box;
   padding: var(--space-4);
   display: grid;
@@ -79,4 +82,14 @@
 }
 .link {
   text-decoration: none;
+}
+/* 낮은 창 (S-04 조밀 배치와 같은 높이 기준, D-124·D-125): 바깥 여백과 줄 간격을 한 단계 줄인다 */
+@media (max-height: 668px) {
+  .screen {
+    padding-block: var(--space-3);
+    gap: var(--space-2);
+  }
+  .board {
+    padding: var(--space-3);
+  }
 }

@@ -44,7 +44,7 @@ import {
 } from './session';
 
 const stats: StatsFile = fixture;
-const SEED = 20_261_214;
+const SEED = 23;
 const session = createSession(stats, SEED, 'none');
 const TICKS = CANDLES.game * SUBSTEPS;
 /** 1배속 세부 단계 하나 (ms) */
@@ -447,9 +447,9 @@ describe('이벤트 모달 (P-4, D-108)', () => {
     const market = events.find((e) => e.scope === 'market' && !isNewsOnlyCandle(e.candle))!;
     let state = order(started(), {
       type: 'limit',
-      coinId: 2,
+      coinId: 7,
       side: 'buy',
-      price: priceAt(session, 2, -1) * 0.01,
+      price: priceAt(session, 7, -1) * 0.01,
       quantity: 10,
     });
     state = untilEvent(state, market.id);
@@ -475,9 +475,9 @@ describe('이벤트 모달 (P-4, D-108)', () => {
     let state = buyAll(started(), [1]);
     state = order(state, {
       type: 'limit',
-      coinId: 2,
+      coinId: 7,
       side: 'buy',
-      price: priceAt(session, 2, -1) * 0.01,
+      price: priceAt(session, 7, -1) * 0.01,
       quantity: 10,
     });
     state = untilEvent(state, market.id);
