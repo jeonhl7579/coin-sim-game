@@ -31,6 +31,25 @@ describe('S-02 메인', () => {
     expect(screen.getByText(/투자를 권유하지 않아요/)).toBeInTheDocument();
   });
 
+  it('시세 통계 출처와 라이선스를 링크로 보여 준다 (고지 아래, 차트 출처 위)', async () => {
+    renderMain();
+    const source = await screen.findByRole('link', { name: 'Binance Vision' });
+    expect(source).toHaveAttribute('href', 'https://data.binance.vision/');
+    const license = screen.getByRole('link', { name: 'CC BY-NC-SA 4.0' });
+    expect(license).toHaveAttribute(
+      'href',
+      'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ko',
+    );
+    const line = source.closest('p')!;
+    expect(line).toHaveTextContent(
+      '시세 통계: Binance Vision 과거 데이터를 가공 · CC BY-NC-SA 4.0',
+    );
+    const notice = screen.getByText(/투자를 권유하지 않아요/);
+    const chart = screen.getByRole('link', { name: 'TradingView' }).closest('p')!;
+    expect(notice.nextElementSibling).toBe(line);
+    expect(line.nextElementSibling).toBe(chart);
+  });
+
   it('[시작하기] → /play, [기록 보기] → /records', async () => {
     renderMain();
     await userEvent.click(await screen.findByRole('link', { name: '시작하기' }));

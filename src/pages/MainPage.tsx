@@ -72,6 +72,27 @@ export function MainPage() {
         <p className={`label ${styles.notice}`}>
           이 게임은 가상 데이터로 만든 시뮬레이션이며, 투자를 권유하지 않아요.
         </p>
+        {/* 시세 통계의 출처와 라이선스 표시 (CC BY-NC-SA 4.0, D-128 ③) */}
+        <p className={`label ${styles.notice}`}>
+          시세 통계:{' '}
+          <a
+            href="https://data.binance.vision/"
+            target="_blank"
+            rel="noreferrer"
+            className={styles.credit}
+          >
+            Binance Vision
+          </a>{' '}
+          과거 데이터를 가공 ·{' '}
+          <a
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.ko"
+            target="_blank"
+            rel="noreferrer"
+            className={`${styles.credit} ${styles.nowrap}`}
+          >
+            CC BY-NC-SA 4.0
+          </a>
+        </p>
         {/* 차트 라이브러리(Apache-2.0)의 NOTICE 출처 표시와 제작사 링크 (D-122 ⑤, D-127) */}
         <p className={`label ${styles.notice}`}>
           차트:{' '}
