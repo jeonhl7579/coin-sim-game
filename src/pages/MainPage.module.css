@@ -1,12 +1,13 @@
 /* S-02 메인 배치 (D-134): 가운데 두 열(왼쪽 브랜드·버튼, 오른쪽 카드) + 아래 푸터.
-   좌우 여백은 다른 화면처럼 최대 너비(size-content-max) 안 가운데 (D-125 ①) */
+   좌우 여백은 다른 화면처럼 최대 너비(size-content-max) 안 가운데 (D-125 ①).
+   두 열은 푸터 위 남는 공간의 1/3 높이에 둔다: 위 여백 1 : 아래 여백 2 (D-135) */
 .screen {
   box-sizing: border-box;
   min-height: 100%;
   padding: var(--space-7)
     max(var(--space-7), calc((100% - var(--size-content-max)) / 2 + var(--space-7))) var(--space-5);
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 2fr) auto;
   position: relative;
   background: var(--bg-lobby);
 }
@@ -17,7 +18,7 @@
 }
 /* 두 열은 각각 size-column. 창이 좁아 두 열이 들어가지 않으면 한 열로 쌓인다 */
 .content {
-  align-self: center;
+  grid-row: 2;
   display: grid;
   grid-template-columns: repeat(auto-fit, var(--size-column));
   justify-content: center;
@@ -106,6 +107,7 @@
 }
 /* 푸터: 왼쪽 고지, 오른쪽 출처 두 줄 */
 .footer {
+  grid-row: 4;
   padding-top: var(--space-5);
   display: flex;
   justify-content: space-between;
