@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useLoaderData } from 'react-router';
+import { Logo } from '@/components/common/Logo';
 import type { ParsedRecords } from '@/game/records';
 import { isStorageAvailable, readRecords } from '@/store/recordsStorage';
 import { toMainSummary } from '@/store/recordsView';
@@ -28,6 +29,7 @@ export function MainPage() {
     <main className={styles.screen}>
       <div className={styles.column}>
         <div className={styles.intro}>
+          <Logo className={styles.logo} />
           <h1 className={`title-lg ${styles.text}`}>COIN SIM</h1>
           <p className={`body ${styles.sub}`}>가상 코인 매매 시뮬레이터</p>
         </div>

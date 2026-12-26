@@ -21,6 +21,12 @@
   align-items: center;
   text-align: center;
 }
+/* 로고 72px (D-134). 크기 토큰이 없어 간격 토큰 합으로 */
+.logo {
+  width: calc(var(--space-7) + var(--space-5));
+  height: calc(var(--space-7) + var(--space-5));
+  color: var(--accent);
+}
 .actions {
   display: flex;
   flex-direction: column;
