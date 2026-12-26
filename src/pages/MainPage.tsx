@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useLoaderData } from 'react-router';
 import { Logo } from '@/components/common/Logo';
+import { LobbyChart } from '@/components/main/LobbyChart';
 import type { ParsedRecords } from '@/game/records';
 import { useGameGuide } from '@/store/gameStore';
 import { isStorageAvailable, readRecords } from '@/store/recordsStorage';
@@ -10,6 +11,7 @@ import styles from './MainPage.module.css';
 // S-02 메인 (SCREENS S-02, D-134): 왼쪽에 로고·제목·소개·[시작하기]·[기록 보기], 오른쪽 카드에 한 판 규칙.
 // 기록이 있으면 카드 위쪽에 최근 기록 요약(판 수, 최고 등급, 최근 수익률)을 두고 규칙에서 플레이 시간 줄을 뺀다.
 // 아래 푸터는 왼쪽에 투자 권유 아님 고지, 오른쪽에 데이터·차트 출처. localStorage를 쓸 수 없으면 버튼 위에 안내.
+// 배경은 흐르는 캔들(LobbyChart, 띠는 푸터 위에서 끝남).
 // [이어 하기](2차)와 [도움말](MVP 이후)은 없다
 
 interface MainData {
@@ -30,6 +32,7 @@ export function MainPage() {
   const guide = useGameGuide();
   return (
     <main className={styles.screen}>
+      <LobbyChart />
       <div className={styles.content}>
         <div className={styles.brand}>
           <div className={styles.lockup}>

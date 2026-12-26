@@ -7,7 +7,13 @@
     max(var(--space-7), calc((100% - var(--size-content-max)) / 2 + var(--space-7))) var(--space-5);
   display: grid;
   grid-template-rows: 1fr auto;
+  position: relative;
   background: var(--bg-lobby);
+}
+/* 배경 캔버스(LobbyChart, position: absolute) 위에 놓이도록 */
+.content,
+.footer {
+  position: relative;
 }
 /* 두 열은 각각 size-column. 창이 좁아 두 열이 들어가지 않으면 한 열로 쌓인다 */
 .content {

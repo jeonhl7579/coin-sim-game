@@ -47,6 +47,11 @@ vi.mock('lightweight-charts', () => {
   };
 });
 
+// jsdom에는 canvas 그리기가 없고 getContext를 부르면 "Not implemented" 오류를 찍는다.
+// 그리기가 없는 것으로 두고(null), 그리기를 시험하는 테스트(LobbyChart)는 가짜 컨텍스트로 바꾼다
+HTMLCanvasElement.prototype.getContext = (() =>
+  null) as typeof HTMLCanvasElement.prototype.getContext;
+
 afterEach(() => {
   cleanup();
   resetGameStore(); // D-29
