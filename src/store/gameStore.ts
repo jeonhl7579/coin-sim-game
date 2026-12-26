@@ -482,7 +482,7 @@ export function useFeeRateText(): string {
   return formatFeeRate();
 }
 
-/** 시작 안내 모달의 숫자 (판 길이, 배속별 시간, 시작 자금). 설정값이라 판마다 같다 (D-105) */
+/** 시작 안내 모달(D-105)과 메인 규칙 카드(D-134)의 숫자 (판 길이, 배속별 시간, 시작 자금, 코인 수). 설정값이라 판마다 같다 */
 export function useGameGuide(): GameGuide {
   return GAME_GUIDE;
 }
