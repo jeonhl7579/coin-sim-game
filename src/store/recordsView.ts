@@ -110,7 +110,7 @@ export function toRecordsView(parsed: ParsedRecords, sort: RecordSort): RecordsV
   };
 }
 
-/** 메인(S-02) 최근 기록 요약. 기록이 없으면 null ("첫 판을 시작해 보세요") */
+/** 메인(S-02) 최근 기록 요약. 기록이 없으면 null (카드에 규칙만, D-134) */
 export interface MainSummary {
   /** "최근 기록 7판" */
   title: string;

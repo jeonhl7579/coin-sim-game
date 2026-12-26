@@ -2,6 +2,7 @@
 // 반올림은 Intl 표시 반올림만 쓰고, 금액 내림은 money.ts에 맡긴다 (D-33).
 // ▲▼ 기호와 색은 붙이지 않는다. 등락은 방향을 따로 돌려주고 화면의 cs-delta가 기호를 붙인다 (디자인 시스템 PriceDelta)
 
+import { COIN_COMPOSITION } from '@/config/coins';
 import { GAME_CLOCK } from '@/config/screen';
 import { CANDLES, SUBSTEPS } from '@/config/world';
 import { tickOf } from '@/engine/candles';
@@ -158,7 +159,7 @@ export function formatGameTime(seconds: number): string {
   return `${formatGameDay(seconds)} ${formatTimeOfDay(seconds)}`;
 }
 
-// ── 시작 안내 모달 (D-105) ─────────────────────────────────
+// ── 시작 안내 모달 (D-105)·메인 규칙 카드 (D-134) ────────────
 // 문구의 숫자는 설정값에서 만든다 (설정을 바꾸면 안내도 따라 바뀜)
 
 const GUIDE_NUMBER = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
@@ -173,9 +174,11 @@ export interface GameGuide {
   minutes: Record<Speed, string>;
   /** 시작 자금. 만 원으로 나누어떨어지면 "1,000만", 아니면 원 단위 */
   startCash: string;
+  /** 한 판의 코인 수 (10) */
+  coins: string;
 }
 
-/** 시작 안내 모달의 숫자: 판 길이(게임 안 날짜·캔들 수), 배속별 실제 시간, 시작 자금 */
+/** 시작 안내 모달과 메인 규칙 카드의 숫자: 판 길이(게임 안 날짜·캔들 수), 배속별 실제 시간, 시작 자금, 코인 수 */
 export function formatGameGuide(): GameGuide {
   const minutes = (speed: Speed) =>
     GUIDE_NUMBER.format((CANDLES.game * TEMPO.candleMs[speed]) / (MINUTE * 1000));
@@ -187,5 +190,6 @@ export function formatGameGuide(): GameGuide {
       MONEY.startCash % MAN === 0
         ? `${WON.format(MONEY.startCash / MAN)}만`
         : formatWon(MONEY.startCash),
+    coins: WON.format(Object.values(COIN_COMPOSITION).reduce((sum, n) => sum + n, 0)),
   };
 }
