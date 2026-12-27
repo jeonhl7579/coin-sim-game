@@ -90,11 +90,12 @@ it('수수료율 표시', () => {
   expect(formatFeeRate()).toBe('0.05%');
 });
 
-it('시작 안내 숫자는 설정값에서 만든다 (D-105)', () => {
+it('시작 안내·메인 규칙 카드 숫자는 설정값에서 만든다 (D-105, D-134)', () => {
   expect(formatGameGuide()).toEqual({
     days: '25',
     candles: '600',
     minutes: { 1: '30', 2: '15', 3: '10' },
     startCash: '1,000만',
+    coins: '10',
   });
 });
